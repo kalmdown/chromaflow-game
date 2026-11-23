@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Board } from './Board.tsx'
 import { ColorPalette } from './ColorPalette.tsx'
@@ -59,6 +59,14 @@ export function GameScreen({
 
   const theme = getTheme(level.theme)
   const target = paletteEntry(level.targetColor, level.theme)
+  // The target colour leads the palette, so it is always key 1.
+  const colors = useMemo(
+    () =>
+      level.colors.includes(level.targetColor)
+        ? [level.targetColor, ...level.colors.filter((color) => color !== level.targetColor)]
+        : level.colors,
+    [level.colors, level.targetColor],
+  )
   const remaining = countUnowned(state.board)
   const stars = computeStars(state)
   const over = state.status !== 'playing'
@@ -115,14 +123,14 @@ export function GameScreen({
         return
       }
       const slot = Number(event.key)
-      if (Number.isInteger(slot) && slot >= 1 && slot <= level.colors.length) {
+      if (Number.isInteger(slot) && slot >= 1 && slot <= colors.length) {
         event.preventDefault()
-        if (state.status === 'playing') choose(level.colors[slot - 1])
+        if (state.status === 'playing') choose(colors[slot - 1])
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [dialog, choose, undo, level.colors, state.turnsUsed, state.status])
+  }, [dialog, choose, undo, colors, state.turnsUsed, state.status])
 
   const headStyle = {
     '--target-color': target.hex,
@@ -216,7 +224,7 @@ export function GameScreen({
       )}
 
       <ColorPalette
-        colors={level.colors}
+        colors={colors}
         theme={level.theme}
         marks={settings.tileMarks}
         board={state.board}
