@@ -146,13 +146,19 @@ function groupBadge(group: number | undefined) {
 export function KeyMark({ size = 14 }: { size?: number }) {
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true" focusable="false">
-      <circle cx="5.5" cy="5.5" r="3.2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      {/* Chunky round bow with a hole, a stubby shaft and two rounded teeth. */}
       <path
-        d="M7.8 7.8 L13.5 13.5 M11.4 11.4 L12.9 9.9 M12.9 12.9 L14.2 11.6"
+        fillRule="evenodd"
+        fill="currentColor"
+        d="M5.6 1.2a4.4 4.4 0 1 1 0 8.8 4.4 4.4 0 0 1 0-8.8zm0 2.6a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z"
+      />
+      <path
+        d="M8.4 8.4 13.8 13.8 M10.9 10.9 12.6 9.2 M12.6 12.6 14.2 11"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="2.4"
         strokeLinecap="round"
+        strokeLinejoin="round"
       />
     </svg>
   )
@@ -161,13 +167,20 @@ export function KeyMark({ size = 14 }: { size?: number }) {
 export function LockMark({ size = 14 }: { size?: number }) {
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true" focusable="false">
-      <rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor" />
       <path
-        d="M5.4 7V5.2a2.6 2.6 0 0 1 5.2 0V7"
+        d="M5 7.4V5.4a3 3 0 0 1 6 0v2"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.7"
+        strokeWidth="2.2"
+        strokeLinecap="round"
       />
+      {/* Plump body with a keyhole cut through it. */}
+      <path
+        fillRule="evenodd"
+        fill="currentColor"
+        d="M4.6 6.6h6.8a2.4 2.4 0 0 1 2.4 2.4v3.4a2.4 2.4 0 0 1-2.4 2.4H4.6a2.4 2.4 0 0 1-2.4-2.4V9a2.4 2.4 0 0 1 2.4-2.4zM8 8.9a1.2 1.2 0 0 0-.6 2.24v1.36a.6.6 0 0 0 1.2 0v-1.36A1.2 1.2 0 0 0 8 8.9z"
+      />
+      <path d="M4.3 8.3h1.6" stroke="#fff" strokeOpacity="0.45" strokeWidth="1" strokeLinecap="round" />
     </svg>
   )
 }
@@ -175,13 +188,17 @@ export function LockMark({ size = 14 }: { size?: number }) {
 export function OpenLockMark({ size = 14 }: { size?: number }) {
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true" focusable="false">
-      <rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor" opacity="0.85" />
       <path
-        d="M5.4 7V5.2a2.6 2.6 0 0 1 5.2 -0.6"
+        d="M5 7.4V5.4a3 3 0 0 1 5.8-1.1"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.7"
+        strokeWidth="2.2"
         strokeLinecap="round"
+      />
+      <path
+        fillRule="evenodd"
+        fill="currentColor"
+        d="M4.6 6.6h6.8a2.4 2.4 0 0 1 2.4 2.4v3.4a2.4 2.4 0 0 1-2.4 2.4H4.6a2.4 2.4 0 0 1-2.4-2.4V9a2.4 2.4 0 0 1 2.4-2.4zM8 8.9a1.2 1.2 0 0 0-.6 2.24v1.36a.6.6 0 0 0 1.2 0v-1.36A1.2 1.2 0 0 0 8 8.9z"
       />
     </svg>
   )

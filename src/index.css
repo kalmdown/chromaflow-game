@@ -775,6 +775,8 @@ p {
   width: 100%;
   height: 100%;
   position: relative;
+  /* Lets the marks below size in cqw — a share of the tile, on any board. */
+  container-type: inline-size;
 }
 
 /* Absolutely positioned so the mark can be sized as a share of the TILE —
@@ -870,21 +872,23 @@ p {
    visible in the middle — a key tile still says which colour it is. */
 .tile__badge {
   position: absolute;
-  top: 5%;
-  left: 5%;
-  display: grid;
-  place-items: center;
+  inset: 0;
   /* The slot's own ink, so the mark flips to near-white on the dark hues
      where a fixed near-black fell under the 3:1 floor for graphics. */
   color: var(--tile-ink, rgb(0 0 0 / 0.78));
 }
 
-.tile__badge svg {
-  width: clamp(8px, 2.1vw, 15px);
+.tile__badge > svg {
+  position: absolute;
+  top: 5%;
+  left: 5%;
+  width: 36cqw;
   height: auto;
+  filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.25));
 }
 
-.tile__badge--shuffle {
+.tile__badge--shuffle > svg {
+  width: 34cqw;
   animation: badge-spin 5s linear infinite;
 }
 
@@ -903,20 +907,27 @@ p {
 
 /* The group number pairs a key with its locks, so it is real text and has to
    clear 4.5:1. On its own plate it does that on every hue (worst 13:1) rather
-   than riding whatever colour the tile happens to be. */
+   than riding whatever colour the tile happens to be. A round bubble with a
+   soft ring keeps it friendly at the larger size. */
 .tile__group {
   position: absolute;
-  right: 4%;
-  bottom: 4%;
-  min-width: 1.1em;
-  padding: 0 0.15em;
-  border-radius: 3px;
-  background: rgb(9 13 26 / 0.88);
+  right: 3%;
+  bottom: 3%;
+  display: grid;
+  place-items: center;
+  min-width: 36cqw;
+  height: 36cqw;
+  padding: 0 5cqw;
+  border-radius: 999px;
+  background: rgb(9 13 26 / 0.9);
+  box-shadow:
+    0 0 0 max(1px, 2.5cqw) rgb(255 255 255 / 0.8),
+    0 2cqw 4cqw rgb(0 0 0 / 0.35);
   color: var(--ink);
-  font-size: clamp(6px, 1.5vw, 10px);
-  font-weight: 800;
-  line-height: 1.4;
-  text-align: center;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+  font-size: 25cqw;
+  font-weight: 900;
+  line-height: 1;
 }
 
 .tile__glyph--lock {
@@ -924,11 +935,34 @@ p {
   position: absolute;
   inset: 0;
   place-items: center;
+  color: #b6c0e4;
 }
 
-.tile__glyph--lock svg {
-  width: clamp(9px, 2.3vw, 16px);
+.tile__glyph--lock > svg {
+  width: 54cqw;
   height: auto;
+  margin: -10cqw 0 0 -10cqw;
+  filter: drop-shadow(0 2cqw 0 rgb(9 13 26 / 0.45));
+  animation: lock-wiggle 4s ease-in-out infinite;
+  transform-origin: 50% 20%;
+}
+
+/* A small idle jiggle every few seconds, as if the lock is waiting for its key. */
+@keyframes lock-wiggle {
+  0%,
+  84%,
+  100% {
+    transform: rotate(0deg);
+  }
+  88% {
+    transform: rotate(-7deg);
+  }
+  92% {
+    transform: rotate(6deg);
+  }
+  96% {
+    transform: rotate(-3deg);
+  }
 }
 
 /* Score pop next to the board. */
