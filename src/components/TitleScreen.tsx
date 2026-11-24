@@ -1,4 +1,4 @@
-import { PALETTE } from '../game/palette.ts'
+import { TitleBoard } from './TitleBoard.tsx'
 
 interface TitleScreenProps {
   onPlay: () => void
@@ -11,6 +11,7 @@ interface TitleScreenProps {
   totalStars: number
   hasProgress: boolean
   continueLabel: string
+  reducedMotion: boolean
 }
 
 export function TitleScreen({
@@ -24,19 +25,12 @@ export function TitleScreen({
   totalStars,
   hasProgress,
   continueLabel,
+  reducedMotion,
 }: TitleScreenProps) {
   return (
     <main className="screen screen--title">
       <div className="title-card card">
-        <div className="title-drops" aria-hidden="true">
-          {PALETTE.map((entry, i) => (
-            <span
-              key={entry.id}
-              className="title-drops__drop"
-              style={{ background: entry.hex, animationDelay: `${i * 90}ms` }}
-            />
-          ))}
-        </div>
+        <TitleBoard reducedMotion={reducedMotion} />
 
         <h1 className="title">
           Chroma<span className="title__accent">flow</span>

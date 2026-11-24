@@ -83,6 +83,7 @@ export default function App() {
           totalStars={totalStars}
           hasProgress={clearedCount > 0}
           continueLabel={clearedCount > 0 ? `Continue · Level ${resume}` : 'Play'}
+          reducedMotion={reducedMotion}
           onPlay={() => startLevel(save.seenHowTo ? resume : 1)}
           onLevels={() => setScreen('levels')}
           onHowToPlay={() => setHowToOpen(true)}

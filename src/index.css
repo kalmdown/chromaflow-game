@@ -281,28 +281,32 @@ p {
   gap: 16px;
 }
 
-.title-drops {
-  display: flex;
-  gap: 8px;
+/* A small self-playing board: the title card shows the game, not a logo. */
+.title-board {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  width: min(176px, 52vw);
+  padding: 6px;
+  background: rgb(4 8 20 / 0.55);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
 }
 
-.title-drops__drop {
-  width: 15px;
-  height: 15px;
-  border-radius: 50% 50% 50% 12%;
-  transform: rotate(45deg);
-  animation: drop-bob 2.6s ease-in-out infinite;
-  box-shadow: 0 0 14px -2px currentColor;
+.title-board .tile {
+  border-radius: 4px;
 }
 
-@keyframes drop-bob {
-  0%,
-  100% {
-    transform: rotate(45deg) translateY(0);
-  }
-  50% {
-    transform: rotate(45deg) translateY(-6px);
-  }
+.title-board .tile.is-owned {
+  box-shadow:
+    0 0 0 1.5px rgb(255 255 255 / 0.5) inset,
+    0 0 8px -2px var(--tile-color);
+}
+
+.title-board .tile.is-origin::after {
+  inset: 28%;
+  border-width: 1.5px;
 }
 
 .title {
