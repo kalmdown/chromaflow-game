@@ -19,6 +19,7 @@ import {
 } from './game/progress.ts'
 import type { SaveData, Settings } from './game/progress.ts'
 import { useReducedMotion } from './hooks/useReducedMotion.ts'
+import { useUpdater } from './hooks/useUpdater.ts'
 
 type Screen = 'title' | 'levels' | 'play'
 
@@ -31,6 +32,7 @@ export default function App() {
   const [transferOpen, setTransferOpen] = useState(false)
 
   const reducedMotion = useReducedMotion(save.settings.motion)
+  const updater = useUpdater()
 
   // Persist on every change; the save blob is tiny so this stays cheap.
   useEffect(() => saveSave(save), [save])
@@ -89,6 +91,7 @@ export default function App() {
           onHowToPlay={() => setHowToOpen(true)}
           onTransferSave={() => setTransferOpen(true)}
           onResetProgress={() => setConfirmReset(true)}
+          onCheckForUpdate={updater.checkNow}
         />
       )}
 
@@ -127,7 +130,7 @@ export default function App() {
         </Modal>
       )}
 
-      <UpdatePrompt />
+      <UpdatePrompt updater={updater} />
 
       {confirmReset && (
         <Modal

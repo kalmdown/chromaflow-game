@@ -1,28 +1,35 @@
 import { execSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// The human-readable version, bumped in package.json by each change that ships
+// (feature: minor, fix: patch), and the commit it was built from. Cloudflare
+// Pages sets CF_PAGES_COMMIT_SHA during its builds; local builds use git.
+const version: string = JSON.parse(readFileSync('package.json', 'utf8')).version
+const commit = process.env.CF_PAGES_COMMIT_SHA || gitCommit()
+
+function gitCommit(): string {
+  try {
+    return execSync('git rev-parse HEAD').toString().trim()
+  } catch {
+    return 'unknown'
+  }
+}
+
 // Writes /version.json into the build so anything can ask the live site which
-// commit it is serving. Cloudflare Pages sets CF_PAGES_COMMIT_SHA during its
-// builds; local builds fall back to git.
+// version it is serving, and the game can tell whether a newer one is out.
 function versionFile(): Plugin {
   return {
     name: 'version-file',
     apply: 'build',
     generateBundle() {
-      let commit = process.env.CF_PAGES_COMMIT_SHA ?? ''
-      if (!commit) {
-        try {
-          commit = execSync('git rev-parse HEAD').toString().trim()
-        } catch {
-          commit = 'unknown'
-        }
-      }
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',
         source: JSON.stringify({
+          version,
           commit,
           branch: process.env.CF_PAGES_BRANCH ?? null,
           builtAt: new Date().toISOString(),
@@ -34,6 +41,10 @@ function versionFile(): Plugin {
 
 // https://vite.dev/config/
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __APP_COMMIT__: JSON.stringify(commit),
+  },
   plugins: [
     react(),
     versionFile(),

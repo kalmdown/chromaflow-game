@@ -1574,6 +1574,27 @@ input[type='radio'] {
   gap: 6px;
 }
 
+.title__version {
+  background: none;
+  border: 0;
+  padding: 4px 8px;
+  color: var(--ink-faint);
+  font: inherit;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.title__version:hover:not(:disabled),
+.title__version:focus-visible {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.title__version:disabled {
+  cursor: default;
+}
+
 /* -------------------------------------------------- service-worker toast -- */
 
 /* Pinned above the home indicator so it never covers the palette. */

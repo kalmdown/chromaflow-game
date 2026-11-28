@@ -1,4 +1,6 @@
+import { useState } from 'react'
 import { TitleBoard } from './TitleBoard.tsx'
+import type { UpdateCheck } from '../hooks/useUpdater.ts'
 
 interface TitleScreenProps {
   onPlay: () => void
@@ -6,6 +8,7 @@ interface TitleScreenProps {
   onHowToPlay: () => void
   onTransferSave: () => void
   onResetProgress: () => void
+  onCheckForUpdate: () => Promise<UpdateCheck>
   clearedCount: number
   totalLevels: number
   totalStars: number
@@ -20,6 +23,7 @@ export function TitleScreen({
   onHowToPlay,
   onTransferSave,
   onResetProgress,
+  onCheckForUpdate,
   clearedCount,
   totalLevels,
   totalStars,
@@ -27,6 +31,13 @@ export function TitleScreen({
   continueLabel,
   reducedMotion,
 }: TitleScreenProps) {
+  const [check, setCheck] = useState<UpdateCheck | 'checking' | null>(null)
+
+  const checkForUpdate = async () => {
+    setCheck('checking')
+    setCheck(await onCheckForUpdate())
+  }
+
   return (
     <main className="screen screen--title">
       <div className="title-card card">
@@ -73,7 +84,25 @@ export function TitleScreen({
             Reset progress
           </button>
         </div>
+
+        <button
+          type="button"
+          className="title__version"
+          onClick={() => void checkForUpdate()}
+          disabled={check === 'checking' || check === 'updating'}
+          title="Check for a newer version and load it"
+        >
+          v{__APP_VERSION__}
+          {check && <span aria-live="polite"> · {CHECK_LABELS[check]}</span>}
+        </button>
       </div>
     </main>
   )
+}
+
+const CHECK_LABELS: Record<UpdateCheck | 'checking', string> = {
+  checking: 'checking…',
+  current: 'up to date',
+  offline: 'offline, try later',
+  updating: 'updating…',
 }

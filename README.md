@@ -181,6 +181,16 @@ Two files in this repo matter to the deploy:
   `no-cache`, because those three decide which bundle a browser gets. Caching
   them is what leaves an installed copy stuck on an old version after a deploy.
 
+### Versions
+
+`package.json`'s `version` is the version players see: `v1.0.0` at the foot of
+the title screen, and `version` in `/version.json` (with the commit, branch and
+build time) for anything checking what is live. Bump it in every change that
+ships: minor for something new (`1.1.0`), patch for a fix (`1.0.1`). Tapping the
+version fetches `/version.json`; if the live commit differs from the running
+one, it waits for the new service worker and reloads into it, otherwise it says
+"up to date".
+
 The `*.pages.dev` URL this produces is HTTPS, so the game is fully installable
 from it — worth testing there before touching DNS. A custom domain is optional.
 

@@ -2,7 +2,8 @@
 #
 # The hashed bundles can be cached forever; the three files that decide which
 # bundle a browser gets must not be, or an installed copy of the game can keep
-# serving a stale version long after a deploy.
+# serving a stale version long after a deploy. version.json is what the game's
+# version button compares itself with, so it must always be fresh too.
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
@@ -14,4 +15,7 @@
   Cache-Control: no-cache
 
 /manifest.webmanifest
+  Cache-Control: no-cache
+
+/version.json
   Cache-Control: no-cache
