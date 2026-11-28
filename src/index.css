@@ -1047,7 +1047,8 @@ p {
 
 /* Two columns of wide pills, so a colour name never has to be clipped —
    "Ultraviolet" and "Terracotta" fit on one line at every supported width.
-   An odd last swatch takes the full row rather than leaving a gap. */
+   With an odd count, one swatch takes a full row rather than leaving a gap:
+   the target, which always leads the palette, so it heads the list. */
 .palette {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1056,7 +1057,12 @@ p {
   margin-top: 5px;
 }
 
-.swatch:last-child:nth-child(odd) {
+.swatch.is-target:first-child:nth-last-child(odd) {
+  grid-column: 1 / -1;
+}
+
+/* Fallback if a level's target is not among its colours. */
+.palette:not(:has(> .is-target:first-child)) > .swatch:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 
