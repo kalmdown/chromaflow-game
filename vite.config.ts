@@ -1,11 +1,42 @@
+import { execSync } from 'node:child_process'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+
+// Writes /version.json into the build so anything can ask the live site which
+// commit it is serving. Cloudflare Pages sets CF_PAGES_COMMIT_SHA during its
+// builds; local builds fall back to git.
+function versionFile(): Plugin {
+  return {
+    name: 'version-file',
+    apply: 'build',
+    generateBundle() {
+      let commit = process.env.CF_PAGES_COMMIT_SHA ?? ''
+      if (!commit) {
+        try {
+          commit = execSync('git rev-parse HEAD').toString().trim()
+        } catch {
+          commit = 'unknown'
+        }
+      }
+      this.emitFile({
+        type: 'asset',
+        fileName: 'version.json',
+        source: JSON.stringify({
+          commit,
+          branch: process.env.CF_PAGES_BRANCH ?? null,
+          builtAt: new Date().toISOString(),
+        }),
+      })
+    },
+  }
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    versionFile(),
     VitePWA({
       // 'prompt' rather than 'autoUpdate': the player is told a new version is
       // ready and reloads when they choose, so an update never swaps the
