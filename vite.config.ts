@@ -30,6 +30,8 @@ function versionFile(): Plugin {
         fileName: 'version.json',
         source: JSON.stringify({
           version,
+          // Where this build is published; Cloudflare Pages sets CF_PAGES=1.
+          host: process.env.CF_PAGES ? 'Cloudflare' : null,
           commit,
           branch: process.env.CF_PAGES_BRANCH ?? null,
           builtAt: new Date().toISOString(),

@@ -184,8 +184,8 @@ Two files in this repo matter to the deploy:
 ### Versions
 
 `package.json`'s `version` is the version players see: `v1.0.0` at the foot of
-the title screen, and `version` in `/version.json` (with the commit, branch and
-build time) for anything checking what is live. Bump it in every change that
+the title screen, and `version` in `/version.json` (with where it is hosted, the commit, branch
+and build time) for anything checking what is live. Bump it in every change that
 ships: minor for something new (`1.1.0`), patch for a fix (`1.0.1`). Tapping the
 version fetches `/version.json`; if the live commit differs from the running
 one, it waits for the new service worker and reloads into it, otherwise it says
