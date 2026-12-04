@@ -119,12 +119,6 @@ function TileView({ tile, theme, isOrigin, fresh, marks, pickable }: TileProps) 
                 {groupBadge(tile.group)}
               </span>
             )}
-            {tile.kind === 'lock' && !tile.owned && (
-              <span className="tile__badge">
-                <OpenLockMark />
-                {groupBadge(tile.group)}
-              </span>
-            )}
             {tile.kind === 'shuffle' && !tile.triggered && (
               <span className="tile__badge tile__badge--shuffle">
                 <ShuffleMark />
@@ -181,25 +175,6 @@ export function LockMark({ size = 14 }: { size?: number }) {
         d="M4.6 6.6h6.8a2.4 2.4 0 0 1 2.4 2.4v3.4a2.4 2.4 0 0 1-2.4 2.4H4.6a2.4 2.4 0 0 1-2.4-2.4V9a2.4 2.4 0 0 1 2.4-2.4zM8 8.9a1.2 1.2 0 0 0-.6 2.24v1.36a.6.6 0 0 0 1.2 0v-1.36A1.2 1.2 0 0 0 8 8.9z"
       />
       <path d="M4.3 8.3h1.6" stroke="#fff" strokeOpacity="0.45" strokeWidth="1" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-export function OpenLockMark({ size = 14 }: { size?: number }) {
-  return (
-    <svg viewBox="0 0 16 16" width={size} height={size} aria-hidden="true" focusable="false">
-      <path
-        d="M5 7.4V5.4a3 3 0 0 1 5.8-1.1"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-      />
-      <path
-        fillRule="evenodd"
-        fill="currentColor"
-        d="M4.6 6.6h6.8a2.4 2.4 0 0 1 2.4 2.4v3.4a2.4 2.4 0 0 1-2.4 2.4H4.6a2.4 2.4 0 0 1-2.4-2.4V9a2.4 2.4 0 0 1 2.4-2.4zM8 8.9a1.2 1.2 0 0 0-.6 2.24v1.36a.6.6 0 0 0 1.2 0v-1.36A1.2 1.2 0 0 0 8 8.9z"
-      />
     </svg>
   )
 }

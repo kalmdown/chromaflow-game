@@ -117,7 +117,8 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           </span>
           <span>
             <strong>Lock.</strong> Grey and unplayable until its key is collected. Locked tiles
-            cannot be absorbed, and they do not count as target-colour tiles while locked.
+            cannot be absorbed, and they do not count as target-colour tiles while locked. Once
+            unlocked, it is an ordinary tile.
           </span>
         </li>
         <li>
