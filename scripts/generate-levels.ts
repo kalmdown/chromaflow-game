@@ -13,7 +13,7 @@
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, resolve } from 'node:path'
-import { findSolution, profileSolution } from '../src/game/solver.ts'
+import { findSolution, profileSolution, replaySolution } from '../src/game/solver.ts'
 import { nextInt, nextRandom } from '../src/game/rng.ts'
 import { originIndex } from '../src/game/board.ts'
 import { BONUS_TURNS, applyMove, createGame } from '../src/game/engine.ts'
@@ -22,6 +22,7 @@ import {
   featureShapeMask,
   pickSecondOrigin,
   placeFeatures,
+  placeSideBonus,
   placeWalls,
   placeZone,
 } from '../src/game/boardFeatures.ts'
@@ -419,6 +420,12 @@ export const LAB_SPECS: LevelSpec[] = [
     layout: 'blobs', shape: 'full', seed: 64109, slack: 2, moves: [9, 20],
     specials: { bombs: 1, paints: 1, ice: 4, iceClusterSize: 2, bonuses: 1, walls: 1, wallLength: 3 },
     tip: 'A bit of everything: bomb, paint, ice, a +2 and a sliding slab.',
+  },
+  {
+    name: 'Side Trip', theme: 'dunes', width: 10, height: 10, colors: SIX, target: 2,
+    layout: 'blobs', shape: 'full', seed: 65111, slack: 2, moves: [6, 15], zone: [3, 3],
+    specials: { bonuses: 1, bonusSkippable: true },
+    rule: 'The +2 is optional here. You can win without it, but the third star needs the turns it gives.',
   },
 ]
 
@@ -973,8 +980,9 @@ function buildLevel(spec: LevelSpec, id: number): LevelDefinition {
     if (targetCells < 5) continue
 
     const tokenised = buildTokens(spec, built.grid, built.seed)
-    const extras = levelExtras(spec, built.grid, tokenised.rows, tokenised.seed)
-    if (!extras) continue
+    const placed = levelExtras(spec, built.grid, tokenised.rows, tokenised.seed)
+    if (!placed) continue
+    const { extras, rows } = placed
     const draft: LevelDefinition = {
       id,
       name: spec.name,
@@ -984,7 +992,7 @@ function buildLevel(spec: LevelSpec, id: number): LevelDefinition {
       colors: spec.colors,
       targetColor: spec.target,
       turnLimit: spec.width * spec.height,
-      rows: tokenised.rows,
+      rows,
       ...(built.grid.origin[0] || built.grid.origin[1] ? { origin: built.grid.origin } : {}),
       ...extras,
       seed: (seed * 31 + 7) >>> 0,
@@ -996,11 +1004,13 @@ function buildLevel(spec: LevelSpec, id: number): LevelDefinition {
     const solution = findSolution(draft, { attempts: 400, seed: draft.seed })
     if (!solution) continue
 
-    const level = finalise(draft, spec, solution)
+    const skipped = spec.specials?.bonusSkippable ? skipRoute(draft, solution) : undefined
+    if (skipped === null) continue
+    const level = finalise(draft, spec, solution, skipped)
     // A bonus tile has to pay for itself: the limit is set on the turns it
     // adds, so it must be taken early enough for both to count.
     const bonus = /(^|\s)T\d/.test(level.rows.join(' '))
-    if (bonus && turnsNeeded(draft, solution) > solution.length - BONUS_TURNS) continue
+    if (bonus && !skipped && turnsNeeded(draft, solution) > solution.length - BONUS_TURNS) continue
     const [lo, hi] = spec.moves
     const rightLength = solution.length >= lo && solution.length <= hi
     if (rightLength && isEngaging(level, solution)) return level
@@ -1017,20 +1027,23 @@ function buildLevel(spec: LevelSpec, id: number): LevelDefinition {
   throw new Error(`level ${id} (${spec.name}): no solvable board found`)
 }
 
+type Extras = Pick<LevelDefinition, 'extraOrigins' | 'walls' | 'zone'>
+
 /**
- * The level fields beyond the rows: a second start, moving walls and a target
- * region. Returns null when the spec asks for one that does not fit this board.
+ * The level fields beyond the rows: a second start, moving walls, a target
+ * region and an optional bonus beside it (which changes the rows, so they are
+ * handed back). Returns null when the spec asks for one that does not fit.
  */
 function levelExtras(
   spec: LevelSpec,
   grid: Grid,
   rows: string[],
   seed: number,
-): Pick<LevelDefinition, 'extraOrigins' | 'walls' | 'zone'> | null {
+): { extras: Extras; rows: string[] } | null {
   const { width, height } = grid
   const tokens = rows.join(' ').split(/\s+/)
   const starts = [originIndex(grid), ...(grid.extraOrigins ?? []).map(([x, y]) => y * width + x)]
-  const extras: Pick<LevelDefinition, 'extraOrigins' | 'walls' | 'zone'> = {}
+  const extras: Extras = {}
   if (grid.extraOrigins) extras.extraOrigins = grid.extraOrigins
   const plan = spec.specials ?? {}
   if (plan.walls) {
@@ -1042,8 +1055,35 @@ function levelExtras(
     const zone = placeZone(tokens, width, height, starts, spec.zone[0], spec.zone[1], spec.target)
     if (!zone) return null
     extras.zone = zone
+    if (plan.bonusSkippable) {
+      for (let n = 0; n < (plan.bonuses ?? 0); n++) {
+        if (placeSideBonus(tokens, width, height, starts, zone, seed + n).index < 0) return null
+      }
+    }
   }
-  return extras
+  const out: string[] = []
+  for (let y = 0; y < height; y++) out.push(tokens.slice(y * width, y * width + width).join(' '))
+  return { extras, rows: out }
+}
+
+/**
+ * For an optional bonus: the shortest win found with the bonus tiles made
+ * ordinary, checked on the real board to never take one. Returns null when
+ * there is no such win, when `solution` does not take the bonus, or when the
+ * detour to it does not leave more turns spare than skipping it does.
+ */
+function skipRoute(draft: LevelDefinition, solution: ColorId[]): ColorId[] | null {
+  const plain = { ...draft, rows: draft.rows.map((r) => r.replace(/(^|\s)T(\d)/g, '$1$2')) }
+  const skip = findSolution(plain, { attempts: 400, seed: draft.seed ^ 0x5c1b })
+  if (!skip) return null
+  const bonusTaken = (moves: ColorId[]) => {
+    const run = replaySolution(draft, moves)
+    if (!run.ok) return null
+    return run.finalState.board.tiles.some((t) => t.kind === 'bonus' && t.owned)
+  }
+  if (bonusTaken(skip) !== false || bonusTaken(solution) !== true) return null
+  if (solution.length - BONUS_TURNS >= skip.length) return null
+  return skip
 }
 
 function hintOf(spec: LevelSpec): LevelHint | undefined {
@@ -1052,18 +1092,43 @@ function hintOf(spec: LevelSpec): LevelHint | undefined {
   return undefined
 }
 
-function finalise(draft: LevelDefinition, spec: LevelSpec, solution: ColorId[]): LevelDefinition {
+function finalise(
+  draft: LevelDefinition,
+  spec: LevelSpec,
+  solution: ColorId[],
+  skip?: ColorId[],
+): LevelDefinition {
   const base = playableCount(draft.rows) * 10
+  let starScore: [number, number] = [Math.round(base * 1.05), Math.round(base * 1.3)]
+  let starTurns: [number, number] = [spec.slack >= 2 ? 1 : 0, Math.max(1, spec.slack - 1)]
   let turnLimit = turnsNeeded(draft, solution) + spec.slack
-  // With a bonus tile on the board, the limit stays below the solution's own
-  // length, so the same moves without the bonus always run out of turns.
-  if (/(^|\s)T\d/.test(draft.rows.join(' '))) turnLimit = Math.min(turnLimit, solution.length - 1)
+
+  if (skip) {
+    // Optional bonus: the limit is set on the route that skips it, and the
+    // third star asks for the spare turns only the detour to it leaves.
+    turnLimit = Math.max(turnLimit, skip.length + spec.slack)
+    const spare = turnLimit - solution.length + BONUS_TURNS
+    starTurns = [Math.min(1, spec.slack), spare]
+  } else if (/(^|\s)T\d/.test(draft.rows.join(' '))) {
+    // With a bonus tile on the board, the limit stays below the solution's own
+    // length, so the same moves without the bonus always run out of turns.
+    turnLimit = Math.min(turnLimit, solution.length - 1)
+  }
+
+  // A zone level never fills the board, and a second start claims its patch
+  // for nothing, so the board-size star scores can be out of reach: cap them
+  // at what the reference solution actually scores.
+  if (draft.zone || draft.extraOrigins) {
+    const score = replaySolution({ ...draft, turnLimit }, solution).finalState.score
+    starScore = [Math.min(starScore[0], Math.round(score * 0.85)), Math.min(starScore[1], score)]
+  }
   return {
     ...draft,
     turnLimit,
-    starScore: [Math.round(base * 1.05), Math.round(base * 1.3)],
-    starTurns: [spec.slack >= 2 ? 1 : 0, Math.max(1, spec.slack - 1)],
+    starScore,
+    starTurns,
     solution,
+    ...(skip ? { skipSolution: skip } : {}),
   }
 }
 
@@ -1149,6 +1214,7 @@ function emit(levels: LevelDefinition[], catalogue: Catalogue): string {
         rows,
         `    ],${origin}${extraOrigins}${walls}${zone}`,
         `    solution: [${(level.solution ?? []).join(', ')}],`,
+        ...(level.skipSolution ? [`    skipSolution: [${level.skipSolution.join(', ')}],`] : []),
         '  },',
       ].join('\n')
     })

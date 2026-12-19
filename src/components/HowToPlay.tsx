@@ -160,8 +160,9 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
         <li>
           <span className="specials__mark specials__mark--bonus">+2</span>
           <span>
-            <strong>Bonus.</strong> Absorb it for two extra turns. The turn limit counts on them, so
-            it is worth going out of your way for.
+            <strong>Bonus.</strong> Absorb it for two extra turns. Usually the turn limit counts on
+            them, so fetch it early. Where a level says it is optional, you can win without it, but
+            the third star needs the turns it gives.
           </span>
         </li>
         <li>

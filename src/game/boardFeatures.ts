@@ -323,6 +323,11 @@ export interface FeaturePlan {
   bonuses?: number
   /** Wrap each bonus tile in a ring of locks whose key sits nearer the start. */
   bonusBehindLock?: boolean
+  /**
+   * Target-region levels: the bonus is optional. It goes in a side pocket off
+   * the way to the zone (see `placeSideBonus`) instead of deep in the board.
+   */
+  bonusSkippable?: boolean
 }
 
 /**
@@ -405,7 +410,7 @@ export function placeFeatures(
   // to commit to fetching one. Behind a lock, its ring is locked and the key
   // goes on the near half of the board.
   let group = nextGroup
-  for (let n = 0; n < (plan.bonuses ?? 0); n++) {
+  for (let n = 0; n < (plan.bonusSkippable ? 0 : (plan.bonuses ?? 0)); n++) {
     const deepest = Math.max(...band(0, reach).map((i) => dist[i]))
     const i = draw(band(Math.max(3, deepest - 1), deepest))
     if (i === undefined) break
@@ -419,6 +424,44 @@ export function placeFeatures(
     group++
   }
   return s
+}
+
+/**
+ * An optional bonus tile for a target-region level: outside the zone and off
+ * the walk from the start to it, by a detour of a few tiles, so heading for
+ * the zone never passes over it by accident. Returns the tile, or -1.
+ */
+export function placeSideBonus(
+  tokens: string[],
+  width: number,
+  height: number,
+  starts: number[],
+  zone: [number, number, number, number],
+  seed: number,
+): { index: number; seed: number } {
+  const [zx, zy, zw, zh] = zone
+  const inZone = (i: number) => {
+    const x = i % width
+    const y = (i / width) | 0
+    return x >= zx && x < zx + zw && y >= zy && y < zy + zh
+  }
+  const playable = tokens.map((t) => t !== '.')
+  const fromStart = walkDistances(width, height, playable, starts)
+  const zoneTiles = tokens.map((_, i) => i).filter((i) => playable[i] && inZone(i))
+  const fromZone = walkDistances(width, height, playable, zoneTiles)
+  const direct = Math.min(...zoneTiles.map((i) => fromStart[i]))
+  const pool = tokens
+    .map((_, i) => i)
+    .filter((i) => {
+      if (!/^\d$/.test(tokens[i]) || starts.includes(i) || inZone(i)) return false
+      const detour = fromStart[i] + fromZone[i] - direct
+      return fromStart[i] >= 3 && fromZone[i] >= 2 && detour >= 3 && detour <= 8
+    })
+  if (pool.length === 0) return { index: -1, seed }
+  const pick = nextInt(seed, pool.length)
+  const index = pool[pick.value]
+  tokens[index] = `T${tokens[index]}`
+  return { index, seed: pick.seed }
 }
 
 // ----------------------------------------------------------------- walls ---

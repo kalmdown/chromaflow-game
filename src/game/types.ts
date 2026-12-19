@@ -129,6 +129,11 @@ export interface LevelDefinition {
   hint?: LevelHint
   /** Reference solution found by the solver — used by the level validator. */
   solution?: ColorId[]
+  /**
+   * Levels with an optional bonus tile: a win that never touches it, the proof
+   * that it really can be skipped. The turn limit is set on this route.
+   */
+  skipSolution?: ColorId[]
 }
 
 export interface GameState {

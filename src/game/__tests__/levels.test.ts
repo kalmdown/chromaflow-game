@@ -3,7 +3,7 @@ import { LEVELS, TOTAL_LEVELS } from '../levels.ts'
 import { SHAPE_LEVELS } from '../shapeLevels.ts'
 import { LAB_LEVELS } from '../labLevels.ts'
 import { ALL_LEVELS, CAMPAIGN_LEVELS, levelLabel, nextLevelId, visibleTracks } from '../catalogue.ts'
-import { BONUS_TURNS, createGame } from '../engine.ts'
+import { BONUS_TURNS, computeStars, createGame } from '../engine.ts'
 import { countAvailableColor, countUnowned, zoneLeft } from '../board.ts'
 import { bonusTiles, replaySolution } from '../solver.ts'
 
@@ -93,8 +93,8 @@ describe('shapes track', () => {
 describe('lab track', () => {
   const text = (id: number) => LAB_LEVELS[id - 201].rows.join(' ')
 
-  it('ships fourteen preview levels numbered 201..214, outside the campaign', () => {
-    expect(LAB_LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 14 }, (_, i) => i + 201))
+  it('ships fifteen preview levels numbered 201..215, outside the campaign', () => {
+    expect(LAB_LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 15 }, (_, i) => i + 201))
     expect(CAMPAIGN_LEVELS.some((l) => l.id > 200)).toBe(false)
     expect(levelLabel(203)).toBe('Lab 3')
   })
@@ -129,13 +129,33 @@ describe('lab track', () => {
     expect(top).toEqual(top.slice().reverse())
   })
 
-  it('sets every bonus level so the bonus has to be taken', () => {
-    for (const level of LAB_LEVELS.filter((l) => bonusTiles(l) > 0)) {
+  it('sets every required bonus so the bonus has to be taken', () => {
+    for (const level of LAB_LEVELS.filter((l) => bonusTiles(l) > 0 && !l.skipSolution)) {
       // The same solution with the bonus tile made ordinary runs out of turns.
       const plain = { ...level, rows: level.rows.map((r) => r.replace(/(^|\s)T(\d)/g, '$1$2')) }
       const replay = replaySolution(plain)
       expect(replay.ok).toBe(false)
       expect(replay.reason).toMatch(/out-of-turns|needs/)
     }
+  })
+
+  it('lets an optional bonus be skipped, at the cost of the third star', () => {
+    const optional = LAB_LEVELS.filter((l) => l.skipSolution)
+    expect(optional.map((l) => l.name)).toEqual(['Side Trip'])
+    for (const level of optional) {
+      expect(level.zone).toBeDefined()
+      const taken = replaySolution(level)
+      expect(taken.finalState.board.tiles.some((t) => t.kind === 'bonus' && t.owned)).toBe(true)
+      expect(computeStars(taken.finalState)).toBe(3)
+
+      const skipped = replaySolution(level, level.skipSolution)
+      expect(skipped.reason ?? 'ok').toBe('ok')
+      expect(skipped.finalState.board.tiles.some((t) => t.kind === 'bonus' && t.owned)).toBe(false)
+      expect(computeStars(skipped.finalState)).toBeLessThan(3)
+    }
+  })
+
+  it('keeps every star reachable on the reference solution', () => {
+    for (const level of LAB_LEVELS) expect(computeStars(replaySolution(level).finalState)).toBe(3)
   })
 })
