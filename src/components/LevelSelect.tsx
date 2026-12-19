@@ -54,7 +54,7 @@ export function LevelSelect({ save, tracks, trackId, onTrackChange, onPlay, onBa
         {track.levels.map((level, index) => {
           const number = index + 1
           const record = save.records[String(level.id)]
-          const unlocked = isUnlocked(save, level.id, track.firstId)
+          const unlocked = track.preview === true || isUnlocked(save, level.id, track.firstId)
           const target = paletteEntry(level.targetColor, level.theme)
           const style = { '--tile-color': target.hex, '--tile-shade': target.shade } as CSSProperties
 

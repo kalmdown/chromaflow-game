@@ -12,6 +12,10 @@ export interface MoveFlash {
   combo: number
   unlocked: number[]
   shuffled: boolean
+  /** Ice tiles cracked, bombs set off and extra turns won this move. */
+  cracked: number
+  bombs: number
+  bonusTurns: number
 }
 
 export interface LevelSession {
@@ -76,6 +80,9 @@ export function useLevelSession(
           combo: result.state.comboStreak,
           unlocked: result.unlocked,
           shuffled: result.shuffled,
+          cracked: result.cracked.length,
+          bombs: result.bombs,
+          bonusTurns: result.bonusTurns,
         })
 
         if (!reducedMotion) {

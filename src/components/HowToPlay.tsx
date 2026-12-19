@@ -1,5 +1,5 @@
 import { Modal } from './Modal.tsx'
-import { KeyMark, LockMark, ShuffleMark } from './Board.tsx'
+import { BombMark, IceMark, KeyMark, LockMark, PaintMark, ShuffleMark, SlabArrow } from './Board.tsx'
 import { textureOf, tileStyle } from './tileStyle.ts'
 import { ColorGlyph } from './Glyph.tsx'
 import { paletteEntry } from '../game/palette.ts'
@@ -128,6 +128,63 @@ export function HowToPlay({ onClose }: { onClose: () => void }) {
           <span>
             <strong>Shuffle.</strong> Absorbs normally, then instantly re-deals the colours of every
             remaining ordinary tile. Positions, keys, locks and your own region stay put.
+          </span>
+        </li>
+        <li>
+          <span className="specials__mark specials__mark--bomb">
+            <BombMark size={18} />
+          </span>
+          <span>
+            <strong>Bomb.</strong> Absorb it and it also takes all eight tiles around it, whatever
+            their colour. Locks and sliding slabs hold.
+          </span>
+        </li>
+        <li>
+          <span className="specials__mark specials__mark--paint">
+            <PaintMark size={18} />
+          </span>
+          <span>
+            <strong>Paint.</strong> Absorb it and the ordinary tiles around it take the colour on
+            its splash, shown in its corner.
+          </span>
+        </li>
+        <li>
+          <span className="specials__mark specials__mark--ice">
+            <IceMark size={20} />
+          </span>
+          <span>
+            <strong>Ice.</strong> The first time you pick its colour while touching it, it only
+            cracks. Pick that colour again and it joins.
+          </span>
+        </li>
+        <li>
+          <span className="specials__mark specials__mark--bonus">+2</span>
+          <span>
+            <strong>Bonus.</strong> Absorb it for two extra turns. The turn limit counts on them, so
+            it is worth going out of your way for.
+          </span>
+        </li>
+        <li>
+          <span className="specials__mark specials__mark--slab">
+            <SlabArrow size={18} />
+          </span>
+          <span>
+            <strong>Sliding slab.</strong> Moves one step after every turn, the way its arrow
+            points. The tile under it cannot join and your flow cannot pass through it.
+          </span>
+        </li>
+        <li>
+          <span className="specials__mark specials__mark--zone" />
+          <span>
+            <strong>Target zone.</strong> On levels with a dashed zone, only the zone has to end on
+            the target colour. The rest of the board does not matter.
+          </span>
+        </li>
+        <li>
+          <LegendTile color={3} owned origin />
+          <span>
+            <strong>Two sources.</strong> Some levels start you in two places. Every pick grows
+            both, and they become one flow when they meet.
           </span>
         </li>
       </ul>

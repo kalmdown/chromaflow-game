@@ -16,6 +16,16 @@ import { dirname, resolve } from 'node:path'
 import { findSolution, profileSolution } from '../src/game/solver.ts'
 import { nextInt, nextRandom } from '../src/game/rng.ts'
 import { originIndex } from '../src/game/board.ts'
+import { BONUS_TURNS, applyMove, createGame } from '../src/game/engine.ts'
+import {
+  applySymmetry,
+  featureShapeMask,
+  pickSecondOrigin,
+  placeFeatures,
+  placeWalls,
+  placeZone,
+} from '../src/game/boardFeatures.ts'
+import type { FeaturePlan, FeatureShape, Symmetry } from '../src/game/boardFeatures.ts'
 import type { ColorId, LevelDefinition, LevelHint } from '../src/game/types.ts'
 import type { ThemeId } from '../src/game/palette.ts'
 
@@ -38,12 +48,17 @@ export type Shape =
   | 'teeth'
   | 'hourglass'
   | 'rooms'
+  | FeatureShape
 
-interface SpecialPlan {
+/** Bombs, paint, ice and bonus turns come from `FeaturePlan` (boardFeatures.ts). */
+interface SpecialPlan extends FeaturePlan {
   /** Number of key/lock groups; each group gets one key and a lock cluster. */
   lockGroups?: number
   lockClusterSize?: number
   shuffles?: number
+  /** Moving walls, each bouncing along a straight run of `wallLength` tiles. */
+  walls?: number
+  wallLength?: number
 }
 
 export interface LevelSpec {
@@ -67,6 +82,12 @@ export interface LevelSpec {
    */
   origin?: 'rim' | 'corner'
   specials?: SpecialPlan
+  /** Mirrors the colour layout across the board's centre line(s). */
+  symmetry?: Symmetry
+  /** Two starts a second flow from the far side (or the mirror image of the origin). */
+  starts?: 1 | 2
+  /** Target region of this many tiles across and down, placed far from the start. */
+  zone?: [number, number]
   /** A mechanic this level introduces — shown as a rule. */
   rule?: string
   /** Advice — shown as a tip. */
@@ -313,6 +334,94 @@ export const SHAPE_SPECS: LevelSpec[] = [
   },
 ]
 
+/** First id of the Lab: test boards that show each newer mechanic on its own. */
+export const LAB_FIRST_ID = 201
+
+/**
+ * The Lab: one board per newer tile, rule, shape and layout, plus one with
+ * everything at once. It is a preview, not a campaign - it shows in dev builds
+ * and when the Testing switch is on. Levels 19-36 that teach these come later.
+ */
+export const LAB_SPECS: LevelSpec[] = [
+  {
+    name: 'Blast Radius', theme: 'forge', width: 9, height: 9, colors: FIVE, target: 2,
+    layout: 'blobs', shape: 'full', seed: 51013, slack: 3, moves: [7, 14],
+    specials: { bombs: 2 },
+    rule: 'A bomb takes all eight tiles around it the moment you absorb it, whatever their colour.',
+  },
+  {
+    name: 'Splash', theme: 'spectrum', width: 9, height: 9, colors: FIVE, target: 4,
+    layout: 'patchwork', shape: 'full', seed: 52021, slack: 3, moves: [7, 14],
+    specials: { paints: 2 },
+    rule: 'A paint pot dyes the ordinary tiles around it the colour of its splash when you absorb it.',
+  },
+  {
+    name: 'Cold Snap', theme: 'atoll', width: 9, height: 9, colors: FIVE, target: 0,
+    layout: 'blobs', shape: 'full', seed: 53029, slack: 3, moves: [8, 16],
+    specials: { ice: 8, iceClusterSize: 4 },
+    rule: 'Ice cracks the first time you pick its colour beside it. Pick that colour again and it joins.',
+  },
+  {
+    name: 'Hidden Reserve', theme: 'forge', width: 10, height: 10, colors: SIX, target: 3,
+    layout: 'blobs', shape: 'full', seed: 54037, slack: 1, moves: [9, 18],
+    specials: { bonuses: 1, bonusBehindLock: true },
+    rule: 'The +2 tile adds two turns. The limit counts on them, so open the lock and fetch it early.',
+  },
+  {
+    name: 'Far Pocket', theme: 'tide', width: 11, height: 9, colors: FIVE, target: 1,
+    layout: 'bands', shape: 'teeth', seed: 55043, slack: 1, moves: [8, 17],
+    specials: { bonuses: 1 },
+    tip: 'The +2 sits at the bottom of a tooth. Fetch it before you run short, not after.',
+  },
+  {
+    name: 'Sliding Door', theme: 'canyon', width: 9, height: 9, colors: FIVE, target: 3,
+    layout: 'blobs', shape: 'full', seed: 56053, slack: 3, moves: [7, 15],
+    specials: { walls: 2, wallLength: 4 },
+    rule: 'Stone slabs slide one step after every turn. Nothing joins or passes the tile under a slab.',
+  },
+  {
+    name: 'Landing Zone', theme: 'dunes', width: 10, height: 10, colors: SIX, target: 5,
+    layout: 'blobs', shape: 'full', seed: 57059, slack: 2, moves: [5, 14], zone: [3, 3],
+    rule: 'Only the marked zone has to end on the target colour. The rest of the board can wait.',
+  },
+  {
+    name: 'Twin Springs', theme: 'reservoir', width: 10, height: 10, colors: SIX, target: 2,
+    layout: 'blobs', shape: 'full', seed: 58061, slack: 3, moves: [7, 15], starts: 2,
+    rule: 'Two sources. Every pick grows both at once, and they become one flow when they meet.',
+  },
+  {
+    name: 'Coil', theme: 'tide', width: 11, height: 11, colors: FIVE, target: 3,
+    layout: 'blobs', shape: 'spiral', seed: 59069, slack: 4, moves: [8, 20],
+    tip: 'One corridor winds into the middle. There is no short cut, so make each pick count.',
+  },
+  {
+    name: 'Labyrinth', theme: 'canyon', width: 11, height: 11, colors: FIVE, target: 0,
+    layout: 'patchwork', shape: 'maze', seed: 60077, slack: 4, moves: [8, 19],
+  },
+  {
+    name: 'Archipelago', theme: 'atoll', width: 12, height: 12, colors: SIX, target: 4,
+    layout: 'blobs', shape: 'islands', seed: 61081, slack: 4, moves: [8, 19],
+    tip: 'Islands are joined by one-tile bridges. Crossing means taking the colour on the bridge.',
+  },
+  {
+    name: 'Mirror Lake', theme: 'reservoir', width: 10, height: 10, colors: SIX, target: 1,
+    layout: 'blobs', shape: 'full', seed: 62089, slack: 3, moves: [6, 15],
+    symmetry: 'mirror', starts: 2,
+    tip: 'The board is a mirror image, and so are your two sources.',
+  },
+  {
+    name: 'Kaleidoscope', theme: 'spectrum', width: 11, height: 11, colors: SIX, target: 5,
+    layout: 'weave', shape: 'cross', seed: 63097, slack: 3, moves: [8, 18],
+    symmetry: 'kaleidoscope',
+  },
+  {
+    name: 'Workshop', theme: 'signal', width: 11, height: 11, colors: SIX, target: 0,
+    layout: 'blobs', shape: 'full', seed: 64109, slack: 2, moves: [9, 20],
+    specials: { bombs: 1, paints: 1, ice: 4, iceClusterSize: 2, bonuses: 1, walls: 1, wallLength: 3 },
+    tip: 'A bit of everything: bomb, paint, ice, a +2 and a sliding slab.',
+  },
+]
+
 // ---------------------------------------------------------------- layout ---
 
 interface Grid {
@@ -321,6 +430,8 @@ interface Grid {
   colors: (ColorId | null)[]
   /** Where the flow starts, as `[x, y]` — decided by the shape. */
   origin: [number, number]
+  /** Further start tiles, for two-flow levels. */
+  extraOrigins?: [number, number][]
 }
 
 const STEPS: [number, number][] = [
@@ -335,7 +446,7 @@ export function makeGrid(spec: LevelSpec, seed: number): { grid: Grid; seed: num
   const colors: (ColorId | null)[] = new Array(width * height).fill(null)
   let s = seed
 
-  const mask = shapeMask(spec.shape, width, height)
+  const mask = shapeMask(spec.shape, width, height, seed)
   const origin = pickOrigin(mask, width, height, seed, spec.origin ?? 'rim')
   const put = (i: number, c: ColorId) => {
     if (mask[i]) colors[i] = c
@@ -423,8 +534,25 @@ export function makeGrid(spec: LevelSpec, seed: number): { grid: Grid; seed: num
     }
   }
   if (spec.layout === 'veins') s = traceVeins(spec, colors, mask, s)
+  if (spec.symmetry) applySymmetry(colors, width, height, spec.symmetry)
 
-  return { grid: { width, height, colors, origin }, seed: s }
+  const grid: Grid = { width, height, colors, origin }
+  if (spec.starts === 2) {
+    // The second start mirrors the first on a symmetric board, otherwise it
+    // goes as far away as the board allows. It takes the first one's colour.
+    const first = originIndex(grid)
+    const [ox, oy] = origin
+    const mirror =
+      spec.symmetry === 'mirror'
+        ? oy * width + (width - 1 - ox)
+        : spec.symmetry === 'kaleidoscope'
+          ? (height - 1 - oy) * width + (width - 1 - ox)
+          : undefined
+    const second = pickSecondOrigin(mask, width, height, first, mirror)
+    colors[second] = colors[first]
+    grid.extraOrigins = [[second % width, (second / width) | 0]]
+  }
+  return { grid, seed: s }
 }
 
 /**
@@ -478,7 +606,10 @@ function traceVeins(
 }
 
 /** Which tiles a shape keeps. Where the flow starts on it is `pickOrigin`'s job. */
-export function shapeMask(shape: Shape, width: number, height: number): boolean[] {
+export function shapeMask(shape: Shape, width: number, height: number, seed = 0): boolean[] {
+  if (shape === 'spiral' || shape === 'maze' || shape === 'islands') {
+    return featureShapeMask(shape, width, height, seed)
+  }
   const mask: boolean[] = new Array(width * height).fill(true)
   const set = (x: number, y: number, v: boolean) => {
     if (x >= 0 && y >= 0 && x < width && y < height) mask[y * width + x] = v
@@ -685,7 +816,8 @@ export function buildTokens(spec: LevelSpec, grid: Grid, seed: number): { rows: 
   const plan = spec.specials ?? {}
   const taken = new Set<number>()
   const originAt = originIndex(grid)
-  const free = (i: number) => grid.colors[i] !== null && !taken.has(i) && i !== originAt
+  const starts = [originAt, ...(grid.extraOrigins ?? []).map(([x, y]) => y * width + x)]
+  const free = (i: number) => grid.colors[i] !== null && !taken.has(i) && !starts.includes(i)
 
   const playable = grid.colors.map((c) => c !== null)
   const dist = bfsDistances(width, height, playable, originAt)
@@ -767,6 +899,8 @@ export function buildTokens(spec: LevelSpec, grid: Grid, seed: number): { rows: 
     taken.add(i)
   }
 
+  s = placeFeatures(tokens, width, height, starts, spec.colors, plan, (plan.lockGroups ?? 0) + 1, s)
+
   const rows: string[] = []
   for (let y = 0; y < height; y++) {
     rows.push(tokens.slice(y * width, y * width + width).join(' '))
@@ -839,6 +973,8 @@ function buildLevel(spec: LevelSpec, id: number): LevelDefinition {
     if (targetCells < 5) continue
 
     const tokenised = buildTokens(spec, built.grid, built.seed)
+    const extras = levelExtras(spec, built.grid, tokenised.rows, tokenised.seed)
+    if (!extras) continue
     const draft: LevelDefinition = {
       id,
       name: spec.name,
@@ -850,6 +986,7 @@ function buildLevel(spec: LevelSpec, id: number): LevelDefinition {
       turnLimit: spec.width * spec.height,
       rows: tokenised.rows,
       ...(built.grid.origin[0] || built.grid.origin[1] ? { origin: built.grid.origin } : {}),
+      ...extras,
       seed: (seed * 31 + 7) >>> 0,
       starScore: [0, 0],
       starTurns: [0, 0],
@@ -860,6 +997,10 @@ function buildLevel(spec: LevelSpec, id: number): LevelDefinition {
     if (!solution) continue
 
     const level = finalise(draft, spec, solution)
+    // A bonus tile has to pay for itself: the limit is set on the turns it
+    // adds, so it must be taken early enough for both to count.
+    const bonus = /(^|\s)T\d/.test(level.rows.join(' '))
+    if (bonus && turnsNeeded(draft, solution) > solution.length - BONUS_TURNS) continue
     const [lo, hi] = spec.moves
     const rightLength = solution.length >= lo && solution.length <= hi
     if (rightLength && isEngaging(level, solution)) return level
@@ -876,6 +1017,35 @@ function buildLevel(spec: LevelSpec, id: number): LevelDefinition {
   throw new Error(`level ${id} (${spec.name}): no solvable board found`)
 }
 
+/**
+ * The level fields beyond the rows: a second start, moving walls and a target
+ * region. Returns null when the spec asks for one that does not fit this board.
+ */
+function levelExtras(
+  spec: LevelSpec,
+  grid: Grid,
+  rows: string[],
+  seed: number,
+): Pick<LevelDefinition, 'extraOrigins' | 'walls' | 'zone'> | null {
+  const { width, height } = grid
+  const tokens = rows.join(' ').split(/\s+/)
+  const starts = [originIndex(grid), ...(grid.extraOrigins ?? []).map(([x, y]) => y * width + x)]
+  const extras: Pick<LevelDefinition, 'extraOrigins' | 'walls' | 'zone'> = {}
+  if (grid.extraOrigins) extras.extraOrigins = grid.extraOrigins
+  const plan = spec.specials ?? {}
+  if (plan.walls) {
+    const placed = placeWalls(tokens, width, height, starts, plan.walls, plan.wallLength ?? 4, seed)
+    if (placed.walls.length < plan.walls) return null
+    extras.walls = placed.walls
+  }
+  if (spec.zone) {
+    const zone = placeZone(tokens, width, height, starts, spec.zone[0], spec.zone[1], spec.target)
+    if (!zone) return null
+    extras.zone = zone
+  }
+  return extras
+}
+
 function hintOf(spec: LevelSpec): LevelHint | undefined {
   if (spec.rule) return { kind: 'rule', text: spec.rule }
   if (spec.tip) return { kind: 'tip', text: spec.tip }
@@ -884,13 +1054,37 @@ function hintOf(spec: LevelSpec): LevelHint | undefined {
 
 function finalise(draft: LevelDefinition, spec: LevelSpec, solution: ColorId[]): LevelDefinition {
   const base = playableCount(draft.rows) * 10
+  let turnLimit = turnsNeeded(draft, solution) + spec.slack
+  // With a bonus tile on the board, the limit stays below the solution's own
+  // length, so the same moves without the bonus always run out of turns.
+  if (/(^|\s)T\d/.test(draft.rows.join(' '))) turnLimit = Math.min(turnLimit, solution.length - 1)
   return {
     ...draft,
-    turnLimit: solution.length + spec.slack,
+    turnLimit,
     starScore: [Math.round(base * 1.05), Math.round(base * 1.3)],
     starTurns: [spec.slack >= 2 ? 1 : 0, Math.max(1, spec.slack - 1)],
     solution,
   }
+}
+
+/**
+ * The smallest starting turn count that lets `solution` play out. Without bonus
+ * tiles that is its length; each bonus taken early lowers it, because the
+ * turns it adds arrive before they are needed.
+ */
+function turnsNeeded(level: LevelDefinition, solution: ColorId[]): number {
+  let state = createGame(level)
+  let gained = 0
+  let needed = 1
+  solution.forEach((color, k) => {
+    const result = applyMove(state, color)
+    state = result.state
+    gained += result.bonusTurns
+    // Every move but the winning one has to leave at least one turn standing.
+    if (k < solution.length - 1) needed = Math.max(needed, k + 2 - gained)
+    else needed = Math.max(needed, k + 1 - (gained - result.bonusTurns))
+  })
+  return needed
 }
 
 // ------------------------------------------------------------------ emit ---
@@ -918,6 +1112,8 @@ export function getLevel(id: number): LevelDefinition | undefined {
 
 const SHAPES: Catalogue = { file: 'shapeLevels.ts', name: 'SHAPE_LEVELS', footer: '' }
 
+const LAB: Catalogue = { file: 'labLevels.ts', name: 'LAB_LEVELS', footer: '' }
+
 function emit(levels: LevelDefinition[], catalogue: Catalogue): string {
   const body = levels
     .map((level) => {
@@ -926,6 +1122,16 @@ function emit(levels: LevelDefinition[], catalogue: Catalogue): string {
         ? `\n    hint: { kind: '${level.hint.kind}', text: ${JSON.stringify(level.hint.text)} },`
         : ''
       const origin = level.origin ? `\n    origin: [${level.origin.join(', ')}],` : ''
+      const point = ([x, y]: [number, number]) => `[${x}, ${y}]`
+      const extraOrigins = level.extraOrigins
+        ? `\n    extraOrigins: [${level.extraOrigins.map(point).join(', ')}],`
+        : ''
+      const walls = level.walls
+        ? `\n    walls: [\n${level.walls
+            .map((wall) => `      { path: [${wall.path.map(point).join(', ')}] },`)
+            .join('\n')}\n    ],`
+        : ''
+      const zone = level.zone ? `\n    zone: [${level.zone.join(', ')}],` : ''
       return [
         '  {',
         `    id: ${level.id},`,
@@ -941,7 +1147,7 @@ function emit(levels: LevelDefinition[], catalogue: Catalogue): string {
         `    starTurns: [${level.starTurns.join(', ')}],${hint}`,
         '    rows: [',
         rows,
-        `    ],${origin}`,
+        `    ],${origin}${extraOrigins}${walls}${zone}`,
         `    solution: [${(level.solution ?? []).join(', ')}],`,
         '  },',
       ].join('\n')
@@ -984,9 +1190,10 @@ function buildCatalogue(specs: LevelSpec[], firstId: number, catalogue: Catalogu
 const runDirectly =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
 
-/** `classic` or `shapes` builds one track; no argument builds both. */
+/** `classic`, `shapes` or `lab` builds one track; no argument builds them all. */
 if (runDirectly) {
   const only = process.argv[2]
-  if (only !== 'shapes') buildCatalogue(SPECS, 1, CLASSIC)
-  if (only !== 'classic') buildCatalogue(SHAPE_SPECS, SHAPES_FIRST_ID, SHAPES)
+  if (!only || only === 'classic') buildCatalogue(SPECS, 1, CLASSIC)
+  if (!only || only === 'shapes') buildCatalogue(SHAPE_SPECS, SHAPES_FIRST_ID, SHAPES)
+  if (!only || only === 'lab') buildCatalogue(LAB_SPECS, LAB_FIRST_ID, LAB)
 }

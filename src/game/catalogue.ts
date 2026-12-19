@@ -3,13 +3,14 @@
  *
  * Classic is the 18-level campaign of full square boards; Shapes is a second
  * run of shaped boards. Level ids are unique across tracks (Shapes starts at
- * 101), so a save keys every record on its id exactly as before.
+ * 101, the Lab at 201), so a save keys every record on its id exactly as before.
  */
 import { LEVELS } from './levels.ts'
 import { SHAPE_LEVELS } from './shapeLevels.ts'
+import { LAB_LEVELS } from './labLevels.ts'
 import type { LevelDefinition } from './types.ts'
 
-export type TrackId = 'classic' | 'shapes'
+export type TrackId = 'classic' | 'shapes' | 'lab'
 
 export interface Track {
   id: TrackId
@@ -17,12 +18,28 @@ export interface Track {
   levels: readonly LevelDefinition[]
   /** Id of the track's first level, always open. */
   firstId: number
+  /**
+   * A preview of mechanics still to get their own levels: every level is open,
+   * and it only shows in dev builds or with the Testing switch on.
+   */
+  preview?: boolean
 }
 
 export const TRACKS: readonly Track[] = [
   { id: 'classic', name: 'Classic', levels: LEVELS, firstId: LEVELS[0].id },
   { id: 'shapes', name: 'Shapes', levels: SHAPE_LEVELS, firstId: SHAPE_LEVELS[0].id },
+  { id: 'lab', name: 'Lab', levels: LAB_LEVELS, firstId: LAB_LEVELS[0].id, preview: true },
 ]
+
+/** The tracks to list: the Lab joins in dev builds and when testing. */
+export function visibleTracks(testing: boolean, dev = import.meta.env.DEV): readonly Track[] {
+  return TRACKS.filter((track) => !track.preview || testing || dev)
+}
+
+/** Levels that count toward the player's progress — the Lab is only a preview. */
+export const CAMPAIGN_LEVELS: readonly LevelDefinition[] = TRACKS.filter((t) => !t.preview).flatMap(
+  (track) => track.levels,
+)
 
 export const ALL_LEVELS: readonly LevelDefinition[] = TRACKS.flatMap((track) => track.levels)
 
@@ -40,7 +57,7 @@ export function levelNumber(id: number): number {
   return track.levels.findIndex((level) => level.id === id) + 1
 }
 
-/** "Level 9" in Classic, "Shapes 3" in Shapes. */
+/** "Level 9" in Classic, "Shapes 3" in Shapes, "Lab 2" in the Lab. */
 export function levelLabel(id: number): string {
   const track = trackOf(id)
   return `${track.id === 'classic' ? 'Level' : track.name} ${levelNumber(id)}`

@@ -3,7 +3,11 @@ import {
   cloneBoard,
   countAvailableColor,
   countUnowned,
+  coveredTiles,
+  neighbors,
   parseBoard,
+  ring,
+  zoneLeft,
 } from './board.ts'
 import { shuffled } from './rng.ts'
 import type {
@@ -13,6 +17,9 @@ import type {
   LevelDefinition,
   MoveResult,
 } from './types.ts'
+
+/** Turns a bonus tile adds when the flow absorbs it. */
+export const BONUS_TURNS = 2
 
 /** Cells that must be absorbed in one turn to extend a combo. */
 export const COMBO_MIN_CELLS = 4
@@ -67,6 +74,10 @@ export function applyMove(state: GameState, color: ColorId): MoveResult {
     multiplier: comboMultiplier(state.comboStreak),
     unlocked: [],
     shuffled: false,
+    cracked: [],
+    bombs: 0,
+    painted: [],
+    bonusTurns: 0,
   })
 
   // 1. Validate the selected colour.
@@ -80,11 +91,30 @@ export function applyMove(state: GameState, color: ColorId): MoveResult {
   for (const tile of next.board.tiles) if (tile.owned) tile.color = color
   next.board.ownedColor = color
 
-  // 3–5. Absorb, resolve keys, resolve shuffles — to a fixpoint.
+  // 3–5. Absorb, resolve keys, bombs, paint, bonuses and shuffles — to a fixpoint.
   const resolution = resolveEffects(next.board, color, next.rng, next.level.targetColor)
+
+  // Frozen ice of the picked colour that the flow touches cracks instead of
+  // joining; the next pick of that colour takes it.
+  const cracked = crackIce(next.board, color)
+
+  // Moving walls slide one step. A tile they uncover that already matches the
+  // flow joins straight away, so the flow never sits beside its own colour.
+  if (next.board.walls.length > 0) {
+    stepWalls(next.board)
+    const after = resolveEffects(next.board, color, resolution.seed, next.level.targetColor)
+    resolution.absorbed.push(...after.absorbed)
+    resolution.unlocked.push(...after.unlocked)
+    resolution.painted.push(...after.painted)
+    resolution.bombs += after.bombs
+    resolution.bonusTurns += after.bonusTurns
+    resolution.shuffled ||= after.shuffled
+    resolution.seed = after.seed
+  }
+
   next.rng = resolution.seed
   next.turnsUsed += 1
-  next.turnsLeft -= 1
+  next.turnsLeft += resolution.bonusTurns - 1
 
   // 6. Score and combo.
   const cells = resolution.absorbed.length
@@ -104,6 +134,10 @@ export function applyMove(state: GameState, color: ColorId): MoveResult {
     multiplier,
     unlocked: resolution.unlocked,
     shuffled: resolution.shuffled,
+    cracked,
+    bombs: resolution.bombs,
+    painted: resolution.painted,
+    bonusTurns: resolution.bonusTurns,
   }
 }
 
@@ -112,6 +146,9 @@ interface Resolution {
   unlocked: number[]
   shuffled: boolean
   seed: number
+  bombs: number
+  painted: number[]
+  bonusTurns: number
 }
 
 function resolveEffects(
@@ -122,8 +159,11 @@ function resolveEffects(
 ): Resolution {
   const absorbed: number[] = []
   const unlocked: number[] = []
+  const painted: number[] = []
   let shuffledBoard = false
   let rng = seed
+  let bombs = 0
+  let bonusTurns = 0
   let changed = true
 
   while (changed) {
@@ -149,6 +189,50 @@ function resolveEffects(
         if (other.kind === 'lock' && other.group === tile.group) other.locked = false
       }
     }
+
+    // Bombs take the whole ring around them, whatever its colour. Locked locks
+    // hold and so do tiles under a moving wall; everything else, ice included,
+    // joins the flow.
+    for (const index of absorbed.slice()) {
+      const tile = board.tiles[index]
+      if (tile.kind !== 'bomb' || tile.triggered) continue
+      tile.triggered = true
+      bombs++
+      changed = true
+      const covered = coveredTiles(board)
+      for (const n of ring(board, index)) {
+        const other = board.tiles[n]
+        if (other.owned || other.kind === 'void' || covered.has(n)) continue
+        if (other.kind === 'lock' && other.locked) continue
+        other.owned = true
+        other.color = color
+        absorbed.push(n)
+      }
+    }
+
+    // Paint dyes the ordinary tiles around it. A dye of the flow's own colour
+    // means they join on the next pass of the loop.
+    for (const index of absorbed) {
+      const tile = board.tiles[index]
+      if (tile.kind !== 'paint' || tile.triggered) continue
+      tile.triggered = true
+      changed = true
+      const covered = coveredTiles(board)
+      for (const n of ring(board, index)) {
+        const other = board.tiles[n]
+        if (other.owned || other.kind !== 'normal' || covered.has(n)) continue
+        if (tile.dye === undefined || other.color === tile.dye) continue
+        other.color = tile.dye
+        painted.push(n)
+      }
+    }
+
+    for (const index of absorbed) {
+      const tile = board.tiles[index]
+      if (tile.kind !== 'bonus' || tile.triggered) continue
+      tile.triggered = true
+      bonusTurns += BONUS_TURNS
+    }
     if (changed) continue
 
     for (const index of absorbed) {
@@ -161,7 +245,35 @@ function resolveEffects(
     }
   }
 
-  return { absorbed, unlocked, shuffled: shuffledBoard, seed: rng }
+  return { absorbed, unlocked, shuffled: shuffledBoard, seed: rng, bombs, painted, bonusTurns }
+}
+
+/** Cracks every frozen ice tile of `color` that the flow touches. */
+function crackIce(board: BoardState, color: ColorId): number[] {
+  const cracked: number[] = []
+  const covered = coveredTiles(board)
+  board.tiles.forEach((tile, index) => {
+    if (tile.kind !== 'ice' || tile.cracked || tile.owned || tile.color !== color) return
+    if (covered.has(index)) return
+    const touching = neighbors(board, index).some((n) => board.tiles[n].owned && !covered.has(n))
+    if (!touching) return
+    tile.cracked = true
+    cracked.push(index)
+  })
+  return cracked
+}
+
+/** Moves every wall one step along its path, bouncing or looping at the ends. */
+function stepWalls(board: BoardState): void {
+  for (const wall of board.walls) {
+    if (wall.path.length < 2) continue
+    if (wall.loop) {
+      wall.at = (wall.at + 1) % wall.path.length
+      continue
+    }
+    if (wall.at + wall.dir < 0 || wall.at + wall.dir >= wall.path.length) wall.dir = wall.dir > 0 ? -1 : 1
+    wall.at += wall.dir
+  }
 }
 
 /**
@@ -198,6 +310,19 @@ function redistributeColors(board: BoardState, seed: number, targetColor: ColorI
 /** Applies the win / loss rules to `state` in place. */
 function evaluate(state: GameState): void {
   const { board, level } = state
+
+  // Target region: the rest of the board does not matter, and the flow can
+  // always turn the target colour, so running out of turns is the only loss.
+  if (board.zone) {
+    if (zoneLeft(board, level.targetColor) === 0) {
+      state.status = 'won'
+    } else if (state.turnsLeft <= 0) {
+      state.status = 'lost'
+      state.lossReason = 'out-of-turns'
+    }
+    return
+  }
+
   const unowned = countUnowned(board)
 
   if (unowned > 0 && countAvailableColor(board, level.targetColor) === 0) {

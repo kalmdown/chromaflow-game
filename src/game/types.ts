@@ -21,6 +21,14 @@ export type TileKind =
   | 'lock'
   /** Absorbing it re-rolls the colors of the remaining ordinary tiles. */
   | 'shuffle'
+  /** Absorbing it also takes all 8 surrounding tiles, whatever their colour. */
+  | 'bomb'
+  /** Absorbing it dyes its 8 surrounding ordinary tiles its `dye` colour. */
+  | 'paint'
+  /** Frozen: the first pick of its colour while touching it only cracks it. */
+  | 'ice'
+  /** Absorbing it grants `BONUS_TURNS` extra turns. */
+  | 'bonus'
   /** A hole in the board. Never playable, never counted. */
   | 'void'
 
@@ -33,8 +41,24 @@ export interface Tile {
   locked?: boolean
   /** Whether the tile belongs to the player's flow region. */
   owned: boolean
-  /** `key` / `shuffle` tiles only — their one-shot effect has already fired. */
+  /** One-shot tiles (key, shuffle, bomb, paint, bonus) — the effect has fired. */
   triggered?: boolean
+  /** `paint` tiles only — the colour it dyes its neighbours. */
+  dye?: ColorId
+  /** `ice` tiles only — cracked once, so the next pick of its colour takes it. */
+  cracked?: boolean
+}
+
+/** A block that slides one step along its path after every turn. */
+export interface WallState {
+  /** Tile indices the wall travels over, in order. */
+  path: number[]
+  /** Position in `path` the wall sits on now. */
+  at: number
+  /** Direction of travel along the path. */
+  dir: 1 | -1
+  /** Loops back to the start instead of bouncing at the ends. */
+  loop: boolean
 }
 
 export interface BoardState {
@@ -48,6 +72,12 @@ export interface BoardState {
   unlockedGroups: number[]
   /** Index of the tile the flow grows from. */
   origin: number
+  /** Every tile the flow starts from — `origin` first, then any extra starts. */
+  origins: number[]
+  /** Moving walls. The tile under a wall is out of play until it moves on. */
+  walls: WallState[]
+  /** Target-region levels: only these tiles have to end on the target colour. */
+  zone?: number[]
 }
 
 export type GameStatus = 'playing' | 'won' | 'lost'
@@ -78,6 +108,18 @@ export interface LevelDefinition {
   rows: string[]
   /** Tile the flow grows from, as `[x, y]`. Defaults to the top-left corner. */
   origin?: [number, number]
+  /**
+   * Further tiles a second flow starts from. Every pick recolours all flows at
+   * once and they merge when they touch. Each must share the origin's colour.
+   */
+  extraOrigins?: [number, number][]
+  /** Moving walls: the cells each one slides along, starting on the first. */
+  walls?: { path: [number, number][]; loop?: boolean }[]
+  /**
+   * Target region as `[x, y, width, height]`. When set, only the tiles inside
+   * have to end on the target colour; the rest of the board can stay unclaimed.
+   */
+  zone?: [number, number, number, number]
   /** Seed for the deterministic shuffle-tile RNG. */
   seed: number
   /** Score needed for the 2nd and 3rd star. */
@@ -120,4 +162,12 @@ export interface MoveResult {
   unlocked: number[]
   /** Whether a shuffle tile fired. */
   shuffled: boolean
+  /** Ice tiles this move cracked without taking. */
+  cracked: number[]
+  /** Bomb tiles that went off this move. */
+  bombs: number
+  /** Tiles a paint tile dyed this move. */
+  painted: number[]
+  /** Extra turns won from bonus tiles this move. */
+  bonusTurns: number
 }

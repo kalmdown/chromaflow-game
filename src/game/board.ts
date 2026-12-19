@@ -1,4 +1,4 @@
-import type { BoardState, ColorId, LevelDefinition, Tile } from './types.ts'
+import type { BoardState, ColorId, LevelDefinition, Tile, WallState } from './types.ts'
 
 /**
  * Level rows are whitespace-separated cell tokens:
@@ -8,6 +8,10 @@ import type { BoardState, ColorId, LevelDefinition, Tile } from './types.ts'
  * - `K<color>:<grp>` key tile
  * - `L<color>:<grp>` lock tile (starts locked)
  * - `S<color>`       shuffle tile
+ * - `B<color>`       bomb tile
+ * - `P<color>:<dye>` paint tile that dyes its neighbours `<dye>`
+ * - `I<color>`       ice tile (starts frozen)
+ * - `T<color>`       bonus-turn tile
  */
 export function parseBoard(level: LevelDefinition): BoardState {
   const tiles: Tile[] = []
@@ -22,6 +26,14 @@ export function parseBoard(level: LevelDefinition): BoardState {
     for (const cell of cells) tiles.push(parseCell(cell, level))
   }
   const origin = originIndex(level)
+  const at = ([x, y]: [number, number]) => y * level.width + x
+  const origins = [origin, ...(level.extraOrigins ?? []).map(at)]
+  const walls: WallState[] = (level.walls ?? []).map((wall) => ({
+    path: wall.path.map(at),
+    at: 0,
+    dir: 1,
+    loop: wall.loop === true,
+  }))
   const board: BoardState = {
     width: level.width,
     height: level.height,
@@ -29,13 +41,40 @@ export function parseBoard(level: LevelDefinition): BoardState {
     ownedColor: tiles[origin].color,
     unlockedGroups: [],
     origin,
+    origins,
+    walls,
+    ...(level.zone ? { zone: zoneIndices(level) } : {}),
   }
-  if (tiles[origin].kind === 'void' || tiles[origin].kind === 'lock') {
-    const [x, y] = level.origin ?? [0, 0]
-    throw new Error(`Level ${level.id}: the origin tile (${x},${y}) must be playable`)
+  for (const start of origins) {
+    const [x, y] = [start % level.width, (start / level.width) | 0]
+    const tile = tiles[start]
+    if (!tile || tile.kind === 'void' || tile.kind === 'lock' || tile.kind === 'ice') {
+      throw new Error(`Level ${level.id}: the origin tile (${x},${y}) must be playable`)
+    }
+    if (tile.color !== board.ownedColor) {
+      throw new Error(`Level ${level.id}: every start tile must share the first one's colour`)
+    }
+  }
+  for (const wall of walls) {
+    if (wall.path.some((i) => !tiles[i] || tiles[i].kind === 'void')) {
+      throw new Error(`Level ${level.id}: a moving wall's path must run over playable tiles`)
+    }
+    if (origins.includes(wall.path[0])) {
+      throw new Error(`Level ${level.id}: a moving wall cannot start on an origin`)
+    }
   }
   claimOrigin(board)
   return board
+}
+
+/** Row-major indices of a level's target region, voids left out. */
+function zoneIndices(level: LevelDefinition): number[] {
+  const [zx, zy, zw, zh] = level.zone as [number, number, number, number]
+  const out: number[] = []
+  for (let y = zy; y < zy + zh; y++) {
+    for (let x = zx; x < zx + zw; x++) out.push(y * level.width + x)
+  }
+  return out
 }
 
 /** Row-major index of the tile the flow grows from. */
@@ -47,11 +86,20 @@ export function originIndex(level: Pick<LevelDefinition, 'width' | 'origin'>): n
 function parseCell(cell: string, level: LevelDefinition): Tile {
   if (cell === '.') return { kind: 'void', color: 0, owned: false }
 
-  const special = /^([KLS])(\d)(?::(\d+))?$/.exec(cell)
+  const special = /^([KLSBPIT])(\d)(?::(\d+))?$/.exec(cell)
   if (special) {
     const [, mark, rawColor, rawGroup] = special
     const color = toColor(rawColor, level)
     if (mark === 'S') return { kind: 'shuffle', color, owned: false }
+    if (mark === 'B') return { kind: 'bomb', color, owned: false }
+    if (mark === 'I') return { kind: 'ice', color, owned: false }
+    if (mark === 'T') return { kind: 'bonus', color, owned: false }
+    if (mark === 'P') {
+      if (rawGroup === undefined) {
+        throw new Error(`Level ${level.id}: "${cell}" needs a dye colour, e.g. P3:1`)
+      }
+      return { kind: 'paint', color, owned: false, dye: toColor(rawGroup, level) }
+    }
     if (rawGroup === undefined) {
       throw new Error(`Level ${level.id}: "${cell}" needs a group id, e.g. K3:1`)
     }
@@ -73,9 +121,9 @@ function toColor(raw: string, level: LevelDefinition): ColorId {
   return value
 }
 
-/** Seeds the flow region from the origin and absorbs its same-coloured neighbours. */
+/** Seeds the flow from every start tile and absorbs their same-coloured neighbours. */
 function claimOrigin(board: BoardState): void {
-  board.tiles[board.origin].owned = true
+  for (const start of board.origins) board.tiles[start].owned = true
   absorbConnected(board, board.ownedColor)
 }
 
@@ -87,6 +135,9 @@ export function cloneBoard(board: BoardState): BoardState {
     ownedColor: board.ownedColor,
     unlockedGroups: board.unlockedGroups.slice(),
     origin: board.origin,
+    origins: board.origins,
+    walls: board.walls.map((wall) => ({ ...wall })),
+    ...(board.zone ? { zone: board.zone } : {}),
   }
 }
 
@@ -108,11 +159,40 @@ export function isPlayable(tile: Tile): boolean {
   return tile.kind !== 'void'
 }
 
-/** Locked locks and voids can never be absorbed. */
+/**
+ * Locked locks and voids can never be absorbed. Everything else can be reached
+ * some day — frozen ice included, it just takes an extra pick to crack first.
+ */
 export function isAbsorbable(tile: Tile): boolean {
   if (tile.kind === 'void') return false
   if (tile.kind === 'lock' && tile.locked) return false
   return true
+}
+
+/** Whether picking this tile's colour takes it right now, rather than cracking it. */
+export function joinsNow(tile: Tile): boolean {
+  return isAbsorbable(tile) && !(tile.kind === 'ice' && !tile.cracked)
+}
+
+/** Tiles sitting under a moving wall this turn: they neither join nor conduct. */
+export function coveredTiles(board: BoardState): Set<number> {
+  return new Set(board.walls.map((wall) => wall.path[wall.at]))
+}
+
+/** All 8 surrounding tiles, diagonals included — the reach of bombs and paint. */
+export function ring(board: BoardState, index: number): number[] {
+  const { width, height } = board
+  const x = index % width
+  const y = (index / width) | 0
+  const out: number[] = []
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx
+      const ny = y + dy
+      if ((dx || dy) && nx >= 0 && ny >= 0 && nx < width && ny < height) out.push(ny * width + nx)
+    }
+  }
+  return out
 }
 
 /**
@@ -122,8 +202,9 @@ export function isAbsorbable(tile: Tile): boolean {
 export function absorbConnected(board: BoardState, color: ColorId): number[] {
   const absorbed: number[] = []
   const queue: number[] = []
+  const covered = board.walls.length > 0 ? coveredTiles(board) : null
   for (let i = 0; i < board.tiles.length; i++) {
-    if (board.tiles[i].owned) queue.push(i)
+    if (board.tiles[i].owned && !covered?.has(i)) queue.push(i)
   }
   const seen = new Uint8Array(board.tiles.length)
   for (const i of queue) seen[i] = 1
@@ -133,7 +214,7 @@ export function absorbConnected(board: BoardState, color: ColorId): number[] {
     for (const n of neighbors(board, index)) {
       if (seen[n]) continue
       const tile = board.tiles[n]
-      if (!isAbsorbable(tile) || tile.color !== color) continue
+      if (!joinsNow(tile) || tile.color !== color || covered?.has(n)) continue
       seen[n] = 1
       tile.owned = true
       absorbed.push(n)
@@ -176,8 +257,25 @@ export function boardKey(board: BoardState): string {
   let owned = ''
   let colors = ''
   for (const tile of board.tiles) {
-    owned += tile.owned ? '1' : '0'
+    owned += tile.owned ? '1' : tile.cracked ? 'c' : '0'
     colors += tile.kind === 'void' ? '.' : String(tile.color)
   }
-  return `${board.ownedColor}|${board.unlockedGroups.join(',')}|${owned}|${colors}`
+  const walls = board.walls.map((wall) => `${wall.at}${wall.dir > 0 ? '+' : '-'}`).join(',')
+  return `${board.ownedColor}|${board.unlockedGroups.join(',')}|${owned}|${colors}|${walls}`
+}
+
+/**
+ * Target-region levels: tiles of the zone that are not yet the target colour.
+ * Owned tiles count as the flow's colour; a locked lock never counts as done.
+ */
+export function zoneLeft(board: BoardState, targetColor: ColorId): number {
+  if (!board.zone) return 0
+  let n = 0
+  for (const i of board.zone) {
+    const tile = board.tiles[i]
+    if (tile.kind === 'void') continue
+    const color = tile.owned ? board.ownedColor : tile.color
+    if (color !== targetColor || (tile.kind === 'lock' && tile.locked)) n++
+  }
+  return n
 }

@@ -8,7 +8,15 @@ import { Modal } from './components/Modal.tsx'
 import { SaveTransfer } from './components/SaveTransfer.tsx'
 import { UpdatePrompt } from './components/UpdatePrompt.tsx'
 import { SettingsPanel } from './components/SettingsPanel.tsx'
-import { ALL_LEVELS, TRACKS, findLevel, levelNumber, nextLevelId, trackOf } from './game/catalogue.ts'
+import {
+  ALL_LEVELS,
+  CAMPAIGN_LEVELS,
+  findLevel,
+  levelNumber,
+  nextLevelId,
+  trackOf,
+  visibleTracks,
+} from './game/catalogue.ts'
 import type { TrackId } from './game/catalogue.ts'
 import {
   clearSave,
@@ -49,9 +57,9 @@ export default function App() {
   }, [reducedMotion])
 
   const level = findLevel(levelId) ?? ALL_LEVELS[0]
-  const clearedCount = Object.keys(save.records).length
+  const clearedCount = CAMPAIGN_LEVELS.filter((l) => save.records[String(l.id)]).length
   const totalStars = useMemo(
-    () => Object.values(save.records).reduce((sum, record) => sum + record.stars, 0),
+    () => CAMPAIGN_LEVELS.reduce((sum, l) => sum + (save.records[String(l.id)]?.stars ?? 0), 0),
     [save.records],
   )
 
@@ -59,7 +67,9 @@ export default function App() {
     setLevelId(id)
     setTrackId(trackOf(id).id)
     setScreen('play')
-    setSave((current) => ({ ...current, lastLevel: id, seenHowTo: true }))
+    // Lab levels are a preview, so Continue keeps pointing at the real tracks.
+    const preview = trackOf(id).preview === true
+    setSave((current) => ({ ...current, lastLevel: preview ? current.lastLevel : id, seenHowTo: true }))
   }, [])
 
   const handleWin = useCallback((payload: WinPayload) => {
@@ -89,7 +99,7 @@ export default function App() {
       {screen === 'title' && (
         <TitleScreen
           clearedCount={clearedCount}
-          totalLevels={ALL_LEVELS.length}
+          totalLevels={CAMPAIGN_LEVELS.length}
           totalStars={totalStars}
           hasProgress={clearedCount > 0}
           continueLabel={clearedCount > 0 ? `Continue · ${resumeLabel}` : 'Play'}
@@ -107,7 +117,7 @@ export default function App() {
       {screen === 'levels' && (
         <LevelSelect
           save={save}
-          tracks={TRACKS}
+          tracks={visibleTracks(save.settings.unlockAll)}
           trackId={trackId}
           onTrackChange={setTrackId}
           onPlay={startLevel}

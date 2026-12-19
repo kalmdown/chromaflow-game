@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS, TOTAL_LEVELS } from '../levels.ts'
 import { SHAPE_LEVELS } from '../shapeLevels.ts'
-import { ALL_LEVELS, levelLabel, nextLevelId } from '../catalogue.ts'
-import { createGame } from '../engine.ts'
-import { countAvailableColor, countUnowned } from '../board.ts'
-import { replaySolution } from '../solver.ts'
+import { LAB_LEVELS } from '../labLevels.ts'
+import { ALL_LEVELS, CAMPAIGN_LEVELS, levelLabel, nextLevelId, visibleTracks } from '../catalogue.ts'
+import { BONUS_TURNS, createGame } from '../engine.ts'
+import { countAvailableColor, countUnowned, zoneLeft } from '../board.ts'
+import { bonusTiles, replaySolution } from '../solver.ts'
 
 describe('level catalogue', () => {
   it('ships eighteen levels numbered 1..18', () => {
@@ -27,7 +28,8 @@ describe('level catalogue', () => {
       expect(replay.ok).toBe(true)
       expect(replay.finalState.status).toBe('won')
       expect(replay.finalState.board.ownedColor).toBe(level.targetColor)
-      expect(countUnowned(replay.finalState.board)).toBe(0)
+      if (level.zone) expect(zoneLeft(replay.finalState.board, level.targetColor)).toBe(0)
+      else expect(countUnowned(replay.finalState.board)).toBe(0)
     },
   )
 
@@ -52,7 +54,9 @@ describe('level catalogue', () => {
 
   it('keeps turn limits above the reference solution length', () => {
     for (const level of ALL_LEVELS) {
-      expect(level.solution?.length ?? Infinity).toBeLessThanOrEqual(level.turnLimit)
+      // Bonus tiles add turns along the way, so the limit can sit below the solution.
+      const bonus = BONUS_TURNS * bonusTiles(level)
+      expect(level.solution?.length ?? Infinity).toBeLessThanOrEqual(level.turnLimit + bonus)
       expect(level.colors.length).toBeGreaterThanOrEqual(5)
       expect(level.colors.length).toBeLessThanOrEqual(7)
       expect(level.colors).toContain(level.targetColor)
@@ -83,5 +87,55 @@ describe('shapes track', () => {
     expect(nextLevelId(18)).toBeUndefined()
     expect(nextLevelId(123)).toBe(124)
     expect(nextLevelId(124)).toBeUndefined()
+  })
+})
+
+describe('lab track', () => {
+  const text = (id: number) => LAB_LEVELS[id - 201].rows.join(' ')
+
+  it('ships fourteen preview levels numbered 201..214, outside the campaign', () => {
+    expect(LAB_LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 14 }, (_, i) => i + 201))
+    expect(CAMPAIGN_LEVELS.some((l) => l.id > 200)).toBe(false)
+    expect(levelLabel(203)).toBe('Lab 3')
+  })
+
+  it('shows only in dev builds or with the Testing switch on', () => {
+    expect(visibleTracks(false, false).map((t) => t.id)).toEqual(['classic', 'shapes'])
+    expect(visibleTracks(true, false).map((t) => t.id)).toEqual(['classic', 'shapes', 'lab'])
+    expect(visibleTracks(false, true).map((t) => t.id)).toContain('lab')
+  })
+
+  it('puts each mechanic on its own board', () => {
+    expect(text(201)).toMatch(/(^|\s)B\d/)
+    expect(text(202)).toMatch(/(^|\s)P\d:\d/)
+    expect(text(203)).toMatch(/(^|\s)I\d/)
+    expect(text(204)).toMatch(/(^|\s)T\d/)
+    expect(text(204)).toMatch(/(^|\s)L\d:1/)
+    expect(text(205)).toMatch(/(^|\s)T\d/)
+    expect(LAB_LEVELS[5].walls?.length).toBe(2)
+    expect(LAB_LEVELS[6].zone).toBeDefined()
+    expect(LAB_LEVELS[7].extraOrigins).toHaveLength(1)
+    for (const id of [209, 210, 211, 213]) expect(text(id)).toMatch(/(^|\s)\.(\s|$)/)
+  })
+
+  it('mirrors the colour layout on the symmetric boards', () => {
+    const mirror = LAB_LEVELS[11]
+    for (const row of mirror.rows) {
+      const cells = row.split(/\s+/).map((c) => c.replace(/\D/g, '')[0] ?? '.')
+      expect(cells).toEqual(cells.slice().reverse())
+    }
+    const kaleido = LAB_LEVELS[12]
+    const top = kaleido.rows.map((r) => r.split(/\s+/).map((c) => (c === '.' ? '.' : c.replace(/\D/g, '')[0])))
+    expect(top).toEqual(top.slice().reverse())
+  })
+
+  it('sets every bonus level so the bonus has to be taken', () => {
+    for (const level of LAB_LEVELS.filter((l) => bonusTiles(l) > 0)) {
+      // The same solution with the bonus tile made ordinary runs out of turns.
+      const plain = { ...level, rows: level.rows.map((r) => r.replace(/(^|\s)T(\d)/g, '$1$2')) }
+      const replay = replaySolution(plain)
+      expect(replay.ok).toBe(false)
+      expect(replay.reason).toMatch(/out-of-turns|needs/)
+    }
   })
 })

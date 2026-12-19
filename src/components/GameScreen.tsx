@@ -9,7 +9,7 @@ import { SettingsPanel } from './SettingsPanel.tsx'
 import { useLevelSession } from '../hooks/useLevelSession.ts'
 import { useWakeLock } from '../hooks/useWakeLock.ts'
 import { LOSS_MESSAGES, LOSS_TITLES, computeStars } from '../game/engine.ts'
-import { countUnowned } from '../game/board.ts'
+import { countUnowned, zoneLeft } from '../game/board.ts'
 import { getTheme, paletteEntry } from '../game/palette.ts'
 import { levelLabel } from '../game/catalogue.ts'
 import { ColorGlyph } from './Glyph.tsx'
@@ -69,6 +69,7 @@ export function GameScreen({
     [level.colors, level.targetColor],
   )
   const remaining = countUnowned(state.board)
+  const zoned = state.board.zone !== undefined
   const stars = computeStars(state)
   const over = state.status !== 'playing'
 
@@ -166,7 +167,11 @@ export function GameScreen({
             value={String(state.turnsLeft)}
             tone={state.turnsLeft <= 2 ? 'warn' : 'default'}
           />
-          <Stat label="Tiles left" value={String(remaining)} />
+          {zoned ? (
+            <Stat label="Zone left" value={String(zoneLeft(state.board, level.targetColor))} />
+          ) : (
+            <Stat label="Tiles left" value={String(remaining)} />
+          )}
           <div className="stat stat--target">
             <span className="stat__label">Finish on</span>
             <span className="stat__value">
@@ -219,6 +224,9 @@ export function GameScreen({
         {flash
           ? `Absorbed ${flash.cells} tile${flash.cells === 1 ? '' : 's'} for ${flash.gained} points.` +
             (flash.unlocked.length > 0 ? ` Unlocked group ${flash.unlocked.join(', ')}.` : '') +
+            (flash.bombs > 0 ? ' A bomb went off.' : '') +
+            (flash.cracked > 0 ? ` Cracked ${flash.cracked} ice.` : '') +
+            (flash.bonusTurns > 0 ? ` ${flash.bonusTurns} extra turns.` : '') +
             (flash.shuffled ? ' The board reshuffled.' : '')
           : ''}
       </p>
@@ -226,6 +234,13 @@ export function GameScreen({
       {flash?.shuffled && <Toast key={`s${flash.key}`} text="Shuffle! The board re-dealt." />}
       {flash && flash.unlocked.length > 0 && (
         <Toast key={`u${flash.key}`} text={`Key collected — group ${flash.unlocked.join(', ')} unlocked.`} />
+      )}
+      {flash && flash.bonusTurns > 0 && (
+        <Toast key={`t${flash.key}`} text={`Bonus! +${flash.bonusTurns} turns.`} />
+      )}
+      {flash && flash.bombs > 0 && flash.bonusTurns === 0 && <Toast key={`b${flash.key}`} text="Boom!" />}
+      {flash && flash.cracked > 0 && flash.cells === 0 && (
+        <Toast key={`c${flash.key}`} text="The ice cracked. Pick that colour again to take it." />
       )}
 
       <ColorPalette
