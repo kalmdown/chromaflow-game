@@ -22,6 +22,8 @@ export interface Settings {
   tileMarks: TileMarks
   /** 'system' follows prefers-reduced-motion. */
   motion: 'system' | 'full' | 'reduced'
+  /** Testing switch: every level opens without clearing the one before it. */
+  unlockAll: boolean
 }
 
 export interface SaveData {
@@ -32,7 +34,7 @@ export interface SaveData {
   seenHowTo: boolean
 }
 
-export const DEFAULT_SETTINGS: Settings = { tileMarks: 'both', motion: 'system' }
+export const DEFAULT_SETTINGS: Settings = { tileMarks: 'both', motion: 'system', unlockAll: false }
 
 export function emptySave(): SaveData {
   return { version: 1, records: {}, settings: { ...DEFAULT_SETTINGS }, lastLevel: 1, seenHowTo: false }
@@ -74,6 +76,7 @@ function migrateSettings(stored: Partial<Settings> | undefined): Settings {
     tileMarks:
       legacy?.tileMarks ?? (legacy?.showSymbols === false ? 'none' : DEFAULT_SETTINGS.tileMarks),
     motion: legacy?.motion ?? DEFAULT_SETTINGS.motion,
+    unlockAll: legacy?.unlockAll === true,
   }
 }
 
@@ -126,14 +129,25 @@ export function recordWin(
   return { ...save, records: { ...save.records, [key]: merged } }
 }
 
-/** Level 1 is always open; every other level needs the previous one cleared. */
-export function isUnlocked(save: SaveData, levelId: number): boolean {
-  return levelId <= 1 || save.records[String(levelId - 1)] !== undefined
+/**
+ * A track's first level (`firstId`) is always open; every other level needs
+ * the previous one cleared, unless the unlock-all testing switch is on.
+ */
+export function isUnlocked(save: SaveData, levelId: number, firstId = 1): boolean {
+  return save.settings.unlockAll || isEarned(save, levelId, firstId)
 }
 
-export function highestUnlocked(save: SaveData, total: number): number {
-  let highest = 1
-  for (let id = 1; id <= total; id++) if (isUnlocked(save, id)) highest = id
+function isEarned(save: SaveData, levelId: number, firstId: number): boolean {
+  return levelId <= firstId || save.records[String(levelId - 1)] !== undefined
+}
+
+/**
+ * The furthest level the player has actually reached in a track. Ignores the
+ * unlock-all switch, so "Continue" still resumes where they really are.
+ */
+export function highestUnlocked(save: SaveData, total: number, firstId = 1): number {
+  let highest = firstId
+  for (let id = firstId; id < firstId + total; id++) if (isEarned(save, id, firstId)) highest = id
   return highest
 }
 

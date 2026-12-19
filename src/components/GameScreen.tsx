@@ -11,6 +11,7 @@ import { useWakeLock } from '../hooks/useWakeLock.ts'
 import { LOSS_MESSAGES, LOSS_TITLES, computeStars } from '../game/engine.ts'
 import { countUnowned } from '../game/board.ts'
 import { getTheme, paletteEntry } from '../game/palette.ts'
+import { levelLabel } from '../game/catalogue.ts'
 import { ColorGlyph } from './Glyph.tsx'
 import type { LevelDefinition } from '../game/types.ts'
 import type { LevelRecord, Settings } from '../game/progress.ts'
@@ -145,7 +146,7 @@ export function GameScreen({
             ←
           </button>
           <div className="hud__title">
-            <span className="hud__level">Level {level.id}</span>
+            <span className="hud__level">{levelLabel(level.id)}</span>
             <span className="hud__name">{level.name}</span>
           </div>
           <button
@@ -192,7 +193,11 @@ export function GameScreen({
         </aside>
       )}
 
-      <div className="board-wrap">
+      <div
+        className="board-wrap"
+        // Tall boards shrink in width so they fit the same height as a square.
+        style={{ '--board-aspect': level.width / level.height } as CSSProperties}
+      >
         <Board
           board={state.board}
           theme={level.theme}

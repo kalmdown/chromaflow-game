@@ -1,19 +1,24 @@
 import type { CSSProperties } from 'react'
-import { LEVELS } from '../game/levels.ts'
+import type { Track, TrackId } from '../game/catalogue.ts'
 import { paletteEntry } from '../game/palette.ts'
 import { isUnlocked } from '../game/progress.ts'
 import type { SaveData } from '../game/progress.ts'
 import { Stars } from './Stars.tsx'
 import { ColorGlyph } from './Glyph.tsx'
 import { LockMark } from './Board.tsx'
+import type { LevelDefinition } from '../game/types.ts'
 
 interface LevelSelectProps {
   save: SaveData
+  tracks: readonly Track[]
+  trackId: TrackId
+  onTrackChange: (id: TrackId) => void
   onPlay: (levelId: number) => void
   onBack: () => void
 }
 
-export function LevelSelect({ save, onPlay, onBack }: LevelSelectProps) {
+export function LevelSelect({ save, tracks, trackId, onTrackChange, onPlay, onBack }: LevelSelectProps) {
+  const track = tracks.find((t) => t.id === trackId) ?? tracks[0]
   return (
     <main className="screen screen--levels">
       <header className="screen__head">
@@ -24,10 +29,32 @@ export function LevelSelect({ save, onPlay, onBack }: LevelSelectProps) {
         <span className="screen__spacer" />
       </header>
 
+      <div className="track-tabs" role="tablist" aria-label="Level tracks">
+        {tracks.map((t) => {
+          const cleared = t.levels.filter((level) => save.records[String(level.id)]).length
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={t.id === track.id}
+              className={`track-tab${t.id === track.id ? ' is-active' : ''}`}
+              onClick={() => onTrackChange(t.id)}
+            >
+              {t.name}
+              <small>
+                {cleared}/{t.levels.length}
+              </small>
+            </button>
+          )
+        })}
+      </div>
+
       <ul className="level-grid">
-        {LEVELS.map((level) => {
+        {track.levels.map((level, index) => {
+          const number = index + 1
           const record = save.records[String(level.id)]
-          const unlocked = isUnlocked(save, level.id)
+          const unlocked = isUnlocked(save, level.id, track.firstId)
           const target = paletteEntry(level.targetColor, level.theme)
           const style = { '--tile-color': target.hex, '--tile-shade': target.shade } as CSSProperties
 
@@ -41,14 +68,15 @@ export function LevelSelect({ save, onPlay, onBack }: LevelSelectProps) {
                 onClick={() => onPlay(level.id)}
                 aria-label={
                   unlocked
-                    ? `Level ${level.id}, ${level.name}. Target colour ${target.name}. ` +
+                    ? `Level ${number}, ${level.name}. Target colour ${target.name}. ` +
                       (record
                         ? `Cleared with ${record.stars} of 3 stars, best score ${record.bestScore}.`
                         : 'Not cleared yet.')
-                    : `Level ${level.id} is locked. Clear level ${level.id - 1} first.`
+                    : `Level ${number} is locked. Clear level ${number - 1} first.`
                 }
               >
-                <span className="level-card__num">{level.id}</span>
+                <span className="level-card__num">{number}</span>
+                {unlocked && <ShapeThumb level={level} />}
                 <span className="level-card__name">{unlocked ? level.name : 'Locked'}</span>
                 {unlocked ? (
                   <>
@@ -85,5 +113,26 @@ export function LevelSelect({ save, onPlay, onBack }: LevelSelectProps) {
         })}
       </ul>
     </main>
+  )
+}
+
+/** The board's outline in miniature, so a shaped level reads before it opens. */
+function ShapeThumb({ level }: { level: LevelDefinition }) {
+  const cells: [number, number][] = []
+  level.rows.forEach((row, y) =>
+    row.split(/\s+/).forEach((cell, x) => {
+      if (cell !== '.') cells.push([x, y])
+    }),
+  )
+  return (
+    <svg
+      className="level-card__shape"
+      viewBox={`0 0 ${level.width} ${level.height}`}
+      aria-hidden="true"
+    >
+      {cells.map(([x, y]) => (
+        <rect key={`${x},${y}`} x={x + 0.08} y={y + 0.08} width={0.84} height={0.84} rx={0.18} />
+      ))}
+    </svg>
   )
 }

@@ -24,9 +24,9 @@ Then open the URL Vite prints (http://localhost:5173 by default).
 | `npm run preview` | Serve the production build |
 | `npm run lint` | oxlint |
 | `npm run typecheck` | `tsc -b` on its own |
-| `npm test` | Vitest — engine unit tests plus a solvability replay of all 18 levels |
+| `npm test` | Vitest — engine unit tests plus a solvability replay of all 42 levels (18 Classic, 24 Shapes) |
 | `npm run levels:validate` | Dev-only: replay every level's reference solution and report |
-| `npm run levels:build` | Dev-only: regenerate `src/game/levels.ts` from the specs in `scripts/generate-levels.ts` |
+| `npm run levels:build` | Dev-only: regenerate `src/game/levels.ts` (Classic) and `src/game/shapeLevels.ts` (Shapes) from the specs in `scripts/generate-levels.ts`; `-- classic` or `-- shapes` builds one track (about four minutes for both) |
 | `npm run levels:analyze` | Dev-only: difficulty profile of every level — forced moves, grind moves, options per move |
 | `npm run levels:shapes` | Dev-only: build each shape at 8×8–12×12 and report how the results play |
 | `npm run levels:origins` | Dev-only: hold each board fixed and move only the origin — rim, centre, random — to see what the start does to a level |
@@ -49,6 +49,26 @@ Then open the URL Vite prints (http://localhost:5173 by default).
   One small turn resets it.
 - **Stars.** One star for completing, a second and third for score plus spare
   turns. Only *completion* unlocks the next level.
+
+### Tracks
+
+The Levels screen has two tabs, each unlocked one level at a time from its own
+first level:
+
+- **Classic** — the original 18-level campaign (`SPECS`, ids 1–18). Mostly plain
+  squares, with shaped boards at 7–10, 13, 14, 16 and 17.
+- **Shapes** — 24 shaped boards (`SHAPE_SPECS`, ids 101–124): every shape other
+  than `full` three times, in three rounds of eight. Round one is plain
+  flood-fill, round two adds keys and locks, round three adds shuffles. Some
+  boards are wide or tall rather than square, and `rooms` appears only here.
+
+Ids are unique across tracks, so the save keys records on them unchanged; the
+player sees a track-relative number ("Level 9", "Shapes 3"). `src/game/catalogue.ts`
+holds the track list. Each level card shows the board's outline in miniature.
+
+**Settings → Testing → Unlock all levels** opens every level in both tracks for
+testing. It doesn't touch records, and Continue still resumes from the furthest
+level actually reached. Settings opens from the title screen or the in-game gear.
 
 ### Board variety
 
@@ -74,6 +94,7 @@ trims tiles off a far corner is decoration, not design.
 | `frame` | hollow centre — you play around a ring | 13 |
 | `pillars` | a lattice of 2×2 obstacles that every route has to weave through | 14 |
 | `teeth` | a comb of dead-end fingers along the bottom edge, each entered and finished deliberately | 16 |
+| `rooms` | four rooms split by one-tile walls, joined by two-wide doorways in a U; the bottom two never touch | Shapes 8, 16, 24 |
 
 **Layout** — how the hues are distributed, each with 25–35% noise so no board is
 mechanically regular.
@@ -335,7 +356,7 @@ colour is adjacent to the owned region.*
 
 Everything lives in `localStorage` under `chromaflow.save.v1`: per-level stars,
 best score, best spare turns, the flawless flag, the last level played and the
-two settings. Reads are defensive — a corrupt or missing blob degrades to a
+settings (tile marks, motion, unlock-all). Reads are defensive — a corrupt or missing blob degrades to a
 fresh profile rather than throwing, and writes are wrapped so private-browsing
 modes just don't persist. **Reset progress** on the title screen clears it.
 

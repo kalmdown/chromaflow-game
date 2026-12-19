@@ -37,6 +37,7 @@ export type Shape =
   | 'pillars'
   | 'teeth'
   | 'hourglass'
+  | 'rooms'
 
 interface SpecialPlan {
   /** Number of key/lock groups; each group gets one key and a lock cluster. */
@@ -175,6 +176,139 @@ export const SPECS: LevelSpec[] = [
     layout: 'weave', shape: 'full', seed: 18397, slack: 2, moves: [12, 20],
     specials: { lockGroups: 2, lockClusterSize: 5, shuffles: 2 },
     tip: 'Keys, locks and shuffles together. Finish on Sand - and keep one Sand tile in reserve.',
+  },
+]
+
+/** First id of the Shapes track. Ids stay unique across tracks, so saves key on them unchanged. */
+export const SHAPES_FIRST_ID = 101
+
+/**
+ * The Shapes track: every shaped board three times over, in three rounds. Round
+ * one is plain flood-fill, round two adds keys and locks, round three shuffles.
+ * Some boards are wide or tall rather than square, and the four-room board is
+ * only here.
+ */
+export const SHAPE_SPECS: LevelSpec[] = [
+  // Round 1 - the shapes on their own.
+  {
+    name: 'Switchback', theme: 'canyon', width: 9, height: 10, colors: FIVE, target: 1,
+    layout: 'blobs', shape: 'serpentine', seed: 21011, slack: 4, moves: [8, 14],
+    tip: 'Walls with a gap at one end: work across, then back, then across again.',
+  },
+  {
+    name: 'Crossroads', theme: 'canyon', width: 10, height: 10, colors: FIVE, target: 3,
+    layout: 'quadrants', shape: 'cross', seed: 22013, slack: 4, moves: [8, 15],
+    tip: 'The four arms only meet in the middle. Take the hub early or go round the long way.',
+  },
+  {
+    name: 'Picture Frame', theme: 'reservoir', width: 10, height: 9, colors: FIVE, target: 0,
+    layout: 'rings', shape: 'frame', seed: 23017, slack: 4, moves: [8, 15],
+  },
+  {
+    name: 'Colonnade', theme: 'dunes', width: 10, height: 10, colors: FIVE, target: 4,
+    layout: 'blobs', shape: 'pillars', seed: 24019, slack: 4, moves: [8, 15],
+  },
+  {
+    name: 'Comb', theme: 'tide', width: 11, height: 9, colors: FIVE, target: 2,
+    layout: 'bands', shape: 'teeth', seed: 25031, slack: 4, moves: [8, 16],
+    tip: 'Each tooth is a dead end. Clear one completely before you move on.',
+  },
+  {
+    name: 'Lagoon', theme: 'atoll', width: 11, height: 11, colors: SIX, target: 5,
+    layout: 'rings', shape: 'atoll', seed: 26041, slack: 4, moves: [8, 15],
+  },
+  {
+    name: 'Sand Timer', theme: 'dunes', width: 10, height: 12, colors: SIX, target: 0,
+    layout: 'gradient', shape: 'hourglass', seed: 27043, slack: 4, moves: [8, 16],
+  },
+  {
+    name: 'Four Rooms', theme: 'spectrum', width: 11, height: 11, colors: SIX, target: 2,
+    layout: 'blobs', shape: 'rooms', seed: 28051, slack: 4, moves: [9, 17],
+    rule: 'Four rooms joined by doorways. The two bottom rooms never touch.',
+  },
+
+  // Round 2 - keys and locks on shaped boards.
+  {
+    name: 'Lock Step', theme: 'forge', width: 10, height: 11, colors: FIVE, target: 3,
+    layout: 'patchwork', shape: 'serpentine', seed: 29059, slack: 3, moves: [9, 17],
+    specials: { lockGroups: 1, lockClusterSize: 5 },
+  },
+  {
+    name: 'Checkpoint', theme: 'canyon', width: 11, height: 11, colors: SIX, target: 1,
+    layout: 'blobs', shape: 'cross', seed: 30071, slack: 3, moves: [9, 17],
+    specials: { lockGroups: 1, lockClusterSize: 5 },
+  },
+  {
+    name: 'Strongroom', theme: 'forge', width: 11, height: 10, colors: SIX, target: 4,
+    layout: 'quadrants', shape: 'frame', seed: 31079, slack: 3, moves: [10, 18],
+    specials: { lockGroups: 2, lockClusterSize: 4 },
+  },
+  {
+    name: 'Cloister', theme: 'dunes', width: 11, height: 11, colors: SIX, target: 0,
+    layout: 'patchwork', shape: 'pillars', seed: 32083, slack: 3, moves: [10, 18],
+    specials: { lockGroups: 2, lockClusterSize: 5 },
+  },
+  {
+    name: 'Portcullis', theme: 'forge', width: 12, height: 10, colors: SIX, target: 5,
+    layout: 'blobs', shape: 'teeth', seed: 33091, slack: 3, moves: [10, 18],
+    specials: { lockGroups: 1, lockClusterSize: 6 },
+  },
+  {
+    name: 'Sea Wall', theme: 'atoll', width: 12, height: 12, colors: SIX, target: 2,
+    layout: 'gradient', shape: 'atoll', seed: 34099, slack: 3, moves: [9, 17],
+    specials: { lockGroups: 1, lockClusterSize: 4 },
+  },
+  {
+    name: 'Narrow Neck', theme: 'dunes', width: 11, height: 12, colors: SIX, target: 3,
+    layout: 'blobs', shape: 'hourglass', seed: 35107, slack: 3, moves: [10, 19],
+    specials: { lockGroups: 1, lockClusterSize: 4 },
+  },
+  {
+    name: 'Locked Rooms', theme: 'forge', width: 12, height: 11, colors: SIX, target: 1,
+    layout: 'rings', shape: 'rooms', seed: 36109, slack: 3, moves: [10, 19],
+    specials: { lockGroups: 2, lockClusterSize: 4 },
+  },
+
+  // Round 3 - shuffles, then everything at once.
+  {
+    name: 'Static River', theme: 'signal', width: 10, height: 12, colors: SIX, target: 4,
+    layout: 'veins', shape: 'serpentine', seed: 37117, slack: 3, moves: [10, 19],
+    specials: { shuffles: 1 },
+  },
+  {
+    name: 'Interchange', theme: 'signal', width: 11, height: 11, colors: SIX, target: 0,
+    layout: 'weave', shape: 'cross', seed: 38119, slack: 3, moves: [10, 19],
+    specials: { lockGroups: 1, lockClusterSize: 4, shuffles: 1 },
+  },
+  {
+    name: 'Broadcast Ring', theme: 'signal', width: 12, height: 11, colors: SIX, target: 2,
+    layout: 'veins', shape: 'frame', seed: 39133, slack: 3, moves: [10, 19],
+    specials: { shuffles: 2 },
+  },
+  {
+    name: 'Hall of Mirrors', theme: 'spectrum', width: 12, height: 12, colors: SIX, target: 5,
+    layout: 'quadrants', shape: 'pillars', seed: 40151, slack: 3, moves: [11, 20],
+    specials: { lockGroups: 2, lockClusterSize: 4, shuffles: 1 },
+  },
+  {
+    name: 'Feedback', theme: 'signal', width: 12, height: 11, colors: SIX, target: 3,
+    layout: 'patchwork', shape: 'teeth', seed: 41161, slack: 3, moves: [11, 20],
+    specials: { shuffles: 2 },
+  },
+  {
+    name: 'Reef Storm', theme: 'atoll', width: 12, height: 12, colors: SEVEN, target: 6,
+    layout: 'blobs', shape: 'atoll', seed: 42179, slack: 3, moves: [10, 19],
+    specials: { lockGroups: 1, lockClusterSize: 4, shuffles: 1 },
+  },
+  {
+    name: 'Last Grains', theme: 'dunes', width: 11, height: 12, colors: SIX, target: 1,
+    layout: 'veins', shape: 'hourglass', seed: 43189, slack: 3, moves: [10, 19],
+    specials: { lockGroups: 1, lockClusterSize: 4, shuffles: 1 },
+  },
+  {
+    name: 'Heart of the House', theme: 'spectrum', width: 12, height: 12, colors: SEVEN, target: 6,
+    layout: 'patchwork', shape: 'rooms', seed: 44201, slack: 2, moves: [12, 21],
+    specials: { lockGroups: 2, lockClusterSize: 4, shuffles: 2 },
   },
 ]
 
@@ -379,13 +513,14 @@ export function shapeMask(shape: Shape, width: number, height: number): boolean[
     case 'cross': {
       // Arms a third of the board wide, so the four lobes meet only in the
       // middle and the centre becomes a hub the flow has to pass through.
-      const arm = Math.floor(width / 3)
+      const armX = Math.floor(width / 3)
+      const armY = Math.floor(height / 3)
       for (let y = 0; y < height; y++) {
         for (let x = 0; x < width; x++) {
-          const nearLeft = x < arm
-          const nearRight = x >= width - arm
-          const nearTop = y < arm
-          const nearBottom = y >= height - arm
+          const nearLeft = x < armX
+          const nearRight = x >= width - armX
+          const nearTop = y < armY
+          const nearBottom = y >= height - armY
           if ((nearLeft || nearRight) && (nearTop || nearBottom)) set(x, y, false)
         }
       }
@@ -433,6 +568,21 @@ export function shapeMask(shape: Shape, width: number, height: number): boolean[
           set(width - 1 - k, y, false)
         }
       }
+      break
+    }
+    case 'rooms': {
+      // Four rooms split by one-tile walls and joined by two-wide doorways in
+      // a U: top-left to top-right, and each top room down to the room below
+      // it. The two bottom rooms never touch, so crossing between them means
+      // going back up and round.
+      const wallX = Math.floor(width / 2)
+      const wallY = Math.floor(height / 2)
+      for (let y = 0; y < height; y++) set(wallX, y, false)
+      for (let x = 0; x < width; x++) set(x, wallY, false)
+      const door = (from: number) => [from, from + 1]
+      for (const y of door(Math.max(0, Math.floor(wallY / 2) - 1))) set(wallX, y, true)
+      for (const x of door(Math.max(0, Math.floor(wallX / 2) - 1))) set(x, wallY, true)
+      for (const x of door(wallX + Math.max(1, Math.floor((width - wallX) / 2) - 1))) set(x, wallY, true)
       break
     }
   }
@@ -744,7 +894,30 @@ function finalise(draft: LevelDefinition, spec: LevelSpec, solution: ColorId[]):
 
 // ------------------------------------------------------------------ emit ---
 
-function emit(levels: LevelDefinition[]): string {
+interface Catalogue {
+  /** File under src/game the catalogue is written to. */
+  file: string
+  /** Name of the exported array. */
+  name: string
+  /** Extra exports appended after the array. */
+  footer: string
+}
+
+const CLASSIC: Catalogue = {
+  file: 'levels.ts',
+  name: 'LEVELS',
+  footer: `
+export const TOTAL_LEVELS = LEVELS.length
+
+export function getLevel(id: number): LevelDefinition | undefined {
+  return LEVELS.find((level) => level.id === id)
+}
+`,
+}
+
+const SHAPES: Catalogue = { file: 'shapeLevels.ts', name: 'SHAPE_LEVELS', footer: '' }
+
+function emit(levels: LevelDefinition[], catalogue: Catalogue): string {
   const body = levels
     .map((level) => {
       const rows = level.rows.map((r) => `      '${r}',`).join('\n')
@@ -784,36 +957,35 @@ function emit(levels: LevelDefinition[]): string {
  */
 import type { LevelDefinition } from './types.ts'
 
-export const LEVELS: readonly LevelDefinition[] = [
+export const ${catalogue.name}: readonly LevelDefinition[] = [
 ${body}
 ]
-
-export const TOTAL_LEVELS = LEVELS.length
-
-export function getLevel(id: number): LevelDefinition | undefined {
-  return LEVELS.find((level) => level.id === id)
-}
-`
+${catalogue.footer}`
 }
 
 const here = dirname(fileURLToPath(import.meta.url))
 
 /** Only writes the catalogue when run directly, so other dev scripts can import
  *  the board builders above without triggering a regeneration. */
-function buildCatalogue(): void {
-  const levels = SPECS.map((spec, index) => {
-    const level = buildLevel(spec, index + 1)
+function buildCatalogue(specs: LevelSpec[], firstId: number, catalogue: Catalogue): void {
+  const levels = specs.map((spec, index) => {
+    const level = buildLevel(spec, firstId + index)
     console.log(
-      `level ${String(level.id).padStart(2)}  ${level.name.padEnd(20)} ` +
+      `level ${String(level.id).padStart(3)}  ${level.name.padEnd(20)} ` +
         `${level.width}x${level.height}  solution=${level.solution?.length}  limit=${level.turnLimit}`,
     )
     return level
   })
-  writeFileSync(resolve(here, '../src/game/levels.ts'), emit(levels), 'utf8')
-  console.log(`\nwrote ${levels.length} levels to src/game/levels.ts`)
+  writeFileSync(resolve(here, `../src/game/${catalogue.file}`), emit(levels, catalogue), 'utf8')
+  console.log(`\nwrote ${levels.length} levels to src/game/${catalogue.file}\n`)
 }
 
 const runDirectly =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href
 
-if (runDirectly) buildCatalogue()
+/** `classic` or `shapes` builds one track; no argument builds both. */
+if (runDirectly) {
+  const only = process.argv[2]
+  if (only !== 'shapes') buildCatalogue(SPECS, 1, CLASSIC)
+  if (only !== 'classic') buildCatalogue(SHAPE_SPECS, SHAPES_FIRST_ID, SHAPES)
+}

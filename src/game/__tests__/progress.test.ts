@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptySave, exportSave, mergeSaves, parseSave } from '../progress.ts'
+import { emptySave, exportSave, highestUnlocked, isUnlocked, mergeSaves, parseSave } from '../progress.ts'
 import type { LevelRecord, SaveData } from '../progress.ts'
 
 function record(partial: Partial<LevelRecord> = {}): LevelRecord {
@@ -61,18 +61,43 @@ describe('mergeSaves', () => {
 
   it('advances lastLevel and seenHowTo but leaves settings local', () => {
     const local = saveWith({}, { lastLevel: 2, seenHowTo: false })
-    local.settings = { tileMarks: 'none', motion: 'reduced' }
+    local.settings = { tileMarks: 'none', motion: 'reduced', unlockAll: true }
     const incoming = saveWith({}, { lastLevel: 9, seenHowTo: true })
 
     const merged = mergeSaves(local, incoming)
     expect(merged.lastLevel).toBe(9)
     expect(merged.seenHowTo).toBe(true)
-    expect(merged.settings).toEqual({ tileMarks: 'none', motion: 'reduced' })
+    expect(merged.settings).toEqual({ tileMarks: 'none', motion: 'reduced', unlockAll: true })
   })
 
   it('never loses a cleared level', () => {
     const local = saveWith({ '1': record(), '2': record() })
     const incoming = saveWith({ '2': record(), '3': record() })
     expect(Object.keys(mergeSaves(local, incoming).records).sort()).toEqual(['1', '2', '3'])
+  })
+})
+
+describe('unlocking', () => {
+  it('opens each track at its first level and then one level at a time', () => {
+    const save = saveWith({ '1': record(), '101': record() })
+    expect(isUnlocked(save, 2)).toBe(true)
+    expect(isUnlocked(save, 3)).toBe(false)
+    expect(isUnlocked(save, 101, 101)).toBe(true)
+    expect(isUnlocked(save, 102, 101)).toBe(true)
+    expect(isUnlocked(save, 103, 101)).toBe(false)
+  })
+
+  it('opens everything with the testing switch, without moving Continue', () => {
+    const save = saveWith({ '1': record() })
+    save.settings = { ...save.settings, unlockAll: true }
+    expect(isUnlocked(save, 18)).toBe(true)
+    expect(isUnlocked(save, 124, 101)).toBe(true)
+    expect(highestUnlocked(save, 18)).toBe(2)
+    expect(highestUnlocked(save, 24, 101)).toBe(101)
+  })
+
+  it('reads the switch as off for saves from before it existed', () => {
+    const old = JSON.stringify({ ...emptySave(), settings: { tileMarks: 'both', motion: 'system' } })
+    expect(parseSave(old)?.settings.unlockAll).toBe(false)
   })
 })

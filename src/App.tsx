@@ -7,7 +7,9 @@ import { HowToPlay } from './components/HowToPlay.tsx'
 import { Modal } from './components/Modal.tsx'
 import { SaveTransfer } from './components/SaveTransfer.tsx'
 import { UpdatePrompt } from './components/UpdatePrompt.tsx'
-import { LEVELS, TOTAL_LEVELS, getLevel } from './game/levels.ts'
+import { SettingsPanel } from './components/SettingsPanel.tsx'
+import { ALL_LEVELS, TRACKS, findLevel, levelNumber, nextLevelId, trackOf } from './game/catalogue.ts'
+import type { TrackId } from './game/catalogue.ts'
 import {
   clearSave,
   emptySave,
@@ -30,6 +32,8 @@ export default function App() {
   const [howToOpen, setHowToOpen] = useState(false)
   const [confirmReset, setConfirmReset] = useState(false)
   const [transferOpen, setTransferOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [trackId, setTrackId] = useState<TrackId>(() => trackOf(save.lastLevel).id)
 
   const reducedMotion = useReducedMotion(save.settings.motion)
   const updater = useUpdater()
@@ -44,7 +48,7 @@ export default function App() {
     document.documentElement.dataset.motion = reducedMotion ? 'reduced' : 'full'
   }, [reducedMotion])
 
-  const level = getLevel(levelId) ?? LEVELS[0]
+  const level = findLevel(levelId) ?? ALL_LEVELS[0]
   const clearedCount = Object.keys(save.records).length
   const totalStars = useMemo(
     () => Object.values(save.records).reduce((sum, record) => sum + record.stars, 0),
@@ -53,6 +57,7 @@ export default function App() {
 
   const startLevel = useCallback((id: number) => {
     setLevelId(id)
+    setTrackId(trackOf(id).id)
     setScreen('play')
     setSave((current) => ({ ...current, lastLevel: id, seenHowTo: true }))
   }, [])
@@ -72,23 +77,27 @@ export default function App() {
     setSave((current) => ({ ...current, settings }))
   }, [])
 
-  const resume = highestUnlocked(save, TOTAL_LEVELS)
-  const nextId = levelId + 1
-  const hasNext = nextId <= TOTAL_LEVELS
+  // Continue resumes in the track the player last played.
+  const resumeTrack = trackOf(save.lastLevel)
+  const resume = highestUnlocked(save, resumeTrack.levels.length, resumeTrack.firstId)
+  const resumeLabel =
+    resumeTrack.id === 'classic' ? `Level ${levelNumber(resume)}` : `${resumeTrack.name} ${levelNumber(resume)}`
+  const nextId = nextLevelId(levelId)
 
   return (
     <div className="app">
       {screen === 'title' && (
         <TitleScreen
           clearedCount={clearedCount}
-          totalLevels={TOTAL_LEVELS}
+          totalLevels={ALL_LEVELS.length}
           totalStars={totalStars}
           hasProgress={clearedCount > 0}
-          continueLabel={clearedCount > 0 ? `Continue · Level ${resume}` : 'Play'}
+          continueLabel={clearedCount > 0 ? `Continue · ${resumeLabel}` : 'Play'}
           reducedMotion={reducedMotion}
           onPlay={() => startLevel(save.seenHowTo ? resume : 1)}
           onLevels={() => setScreen('levels')}
           onHowToPlay={() => setHowToOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
           onTransferSave={() => setTransferOpen(true)}
           onResetProgress={() => setConfirmReset(true)}
           onCheckForUpdate={updater.checkNow}
@@ -96,7 +105,14 @@ export default function App() {
       )}
 
       {screen === 'levels' && (
-        <LevelSelect save={save} onPlay={startLevel} onBack={() => setScreen('title')} />
+        <LevelSelect
+          save={save}
+          tracks={TRACKS}
+          trackId={trackId}
+          onTrackChange={setTrackId}
+          onPlay={startLevel}
+          onBack={() => setScreen('title')}
+        />
       )}
 
       {screen === 'play' && (
@@ -106,15 +122,29 @@ export default function App() {
           settings={save.settings}
           reducedMotion={reducedMotion}
           record={save.records[String(level.id)]}
-          hasNext={hasNext}
+          hasNext={nextId !== undefined}
           onWin={handleWin}
-          onNext={() => startLevel(nextId)}
+          onNext={() => nextId !== undefined && startLevel(nextId)}
           onExit={() => setScreen('levels')}
           onSettingsChange={handleSettings}
         />
       )}
 
       {howToOpen && <HowToPlay onClose={() => setHowToOpen(false)} />}
+
+      {settingsOpen && (
+        <Modal
+          title="Settings"
+          onClose={() => setSettingsOpen(false)}
+          footer={
+            <button type="button" className="button" onClick={() => setSettingsOpen(false)}>
+              Done
+            </button>
+          }
+        >
+          <SettingsPanel settings={save.settings} onChange={handleSettings} />
+        </Modal>
+      )}
 
       {transferOpen && (
         <Modal

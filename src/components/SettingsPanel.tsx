@@ -57,6 +57,21 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
           </label>
         ))}
       </fieldset>
+
+      <fieldset className="settings__row settings__row--group">
+        <legend>
+          <strong>Testing</strong>
+          <small>Opens every level in both tracks. Your stars and progress are kept; turn it off to go back to normal.</small>
+        </legend>
+        <label className="settings__radio">
+          <input
+            type="checkbox"
+            checked={settings.unlockAll}
+            onChange={(event) => onChange({ ...settings, unlockAll: event.target.checked })}
+          />
+          <span>Unlock all levels</span>
+        </label>
+      </fieldset>
     </div>
   )
 }

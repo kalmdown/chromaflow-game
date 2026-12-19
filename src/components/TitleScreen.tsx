@@ -6,6 +6,7 @@ interface TitleScreenProps {
   onPlay: () => void
   onLevels: () => void
   onHowToPlay: () => void
+  onSettings: () => void
   onTransferSave: () => void
   onResetProgress: () => void
   onCheckForUpdate: () => Promise<UpdateCheck>
@@ -21,6 +22,7 @@ export function TitleScreen({
   onPlay,
   onLevels,
   onHowToPlay,
+  onSettings,
   onTransferSave,
   onResetProgress,
   onCheckForUpdate,
@@ -60,6 +62,9 @@ export function TitleScreen({
           </button>
           <button type="button" className="button" onClick={onHowToPlay}>
             How to play
+          </button>
+          <button type="button" className="button" onClick={onSettings}>
+            Settings
           </button>
         </div>
 

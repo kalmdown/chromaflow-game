@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { LEVELS, TOTAL_LEVELS } from '../levels.ts'
+import { SHAPE_LEVELS } from '../shapeLevels.ts'
+import { ALL_LEVELS, levelLabel, nextLevelId } from '../catalogue.ts'
 import { createGame } from '../engine.ts'
 import { countAvailableColor, countUnowned } from '../board.ts'
 import { replaySolution } from '../solver.ts'
@@ -10,7 +12,7 @@ describe('level catalogue', () => {
     expect(LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1))
   })
 
-  it.each(LEVELS.map((level) => [level.id, level.name, level] as const))(
+  it.each(ALL_LEVELS.map((level) => [level.id, level.name, level] as const))(
     'level %i (%s) loads and is solvable within its turn limit',
     (_id, _name, level) => {
       const game = createGame(level)
@@ -39,11 +41,37 @@ describe('level catalogue', () => {
   })
 
   it('keeps turn limits above the reference solution length', () => {
-    for (const level of LEVELS) {
+    for (const level of ALL_LEVELS) {
       expect(level.solution?.length ?? Infinity).toBeLessThanOrEqual(level.turnLimit)
       expect(level.colors.length).toBeGreaterThanOrEqual(5)
       expect(level.colors.length).toBeLessThanOrEqual(7)
       expect(level.colors).toContain(level.targetColor)
     }
+  })
+})
+
+describe('shapes track', () => {
+  it('ships twenty-four levels numbered 101..124', () => {
+    expect(SHAPE_LEVELS.map((l) => l.id)).toEqual(Array.from({ length: 24 }, (_, i) => i + 101))
+  })
+
+  it('puts holes in every board', () => {
+    for (const level of SHAPE_LEVELS) expect(level.rows.join(' ')).toMatch(/(^|\s)\.(\s|$)/)
+  })
+
+  it('brings in keys in round two and shuffles in round three', () => {
+    const text = (id: number) => SHAPE_LEVELS[id - 101].rows.join(' ')
+    for (let id = 101; id <= 108; id++) expect(text(id)).not.toMatch(/[KLS]\d/)
+    for (let id = 109; id <= 116; id++) expect(text(id)).toMatch(/K\d:/)
+    for (let id = 117; id <= 124; id++) expect(text(id)).toMatch(/S\d/)
+  })
+
+  it('numbers and chains levels within their own track', () => {
+    expect(levelLabel(9)).toBe('Level 9')
+    expect(levelLabel(103)).toBe('Shapes 3')
+    expect(nextLevelId(17)).toBe(18)
+    expect(nextLevelId(18)).toBeUndefined()
+    expect(nextLevelId(123)).toBe(124)
+    expect(nextLevelId(124)).toBeUndefined()
   })
 })
