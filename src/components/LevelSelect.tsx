@@ -75,8 +75,15 @@ export function LevelSelect({ save, tracks, trackId, onTrackChange, onPlay, onBa
                     : `Level ${number} is locked. Clear level ${number - 1} first.`
                 }
               >
-                <span className="level-card__num">{number}</span>
-                {unlocked && <ShapeThumb level={level} />}
+                <span className="level-card__top">
+                  <span className="level-card__num">{number}</span>
+                  {record?.flawless && (
+                    <span className="level-card__badge" title="Cleared without undo">
+                      flawless
+                    </span>
+                  )}
+                  {unlocked && <ShapeThumb level={level} />}
+                </span>
                 <span className="level-card__name">{unlocked ? level.name : 'Locked'}</span>
                 {unlocked ? (
                   <>
@@ -96,11 +103,6 @@ export function LevelSelect({ save, tracks, trackId, onTrackChange, onPlay, onBa
                       {level.width}×{level.height} · {level.turnLimit} turns
                     </span>
                     <Stars earned={record?.stars ?? 0} />
-                    {record?.flawless && (
-                      <span className="level-card__badge" title="Cleared without undo">
-                        flawless
-                      </span>
-                    )}
                   </>
                 ) : (
                   <span className="level-card__lock" aria-hidden="true">
