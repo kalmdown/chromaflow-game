@@ -1,9 +1,9 @@
 /**
  * The level tracks the player can choose between.
  *
- * Classic is the original 18-level campaign; Shapes is a second run of shaped
- * boards. Level ids are unique across tracks (Shapes starts at 101), so a save
- * keys every record on its id exactly as before.
+ * Classic is the 18-level campaign of full square boards; Shapes is a second
+ * run of shaped boards. Level ids are unique across tracks (Shapes starts at
+ * 101), so a save keys every record on its id exactly as before.
  */
 import { LEVELS } from './levels.ts'
 import { SHAPE_LEVELS } from './shapeLevels.ts'

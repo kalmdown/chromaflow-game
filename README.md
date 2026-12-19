@@ -55,8 +55,9 @@ Then open the URL Vite prints (http://localhost:5173 by default).
 The Levels screen has two tabs, each unlocked one level at a time from its own
 first level:
 
-- **Classic** — the original 18-level campaign (`SPECS`, ids 1–18). Mostly plain
-  squares, with shaped boards at 7–10, 13, 14, 16 and 17.
+- **Classic** — the 18-level campaign (`SPECS`, ids 1–18). Every board is a full
+  square, growing from 8×8 to 11×11 as colours, locks and shuffles come in.
+  Shaped boards belong to the Shapes track only.
 - **Shapes** — 24 shaped boards (`SHAPE_SPECS`, ids 101–124): every shape other
   than `full` three times, in three rounds of eight. Round one is plain
   flood-fill, round two adds keys and locks, round three adds shuffles. Some
@@ -86,14 +87,14 @@ trims tiles off a far corner is decoration, not design.
 
 | Shape | Effect on play | Levels |
 | --- | --- | --- |
-| `full` | plain rectangle | 1–6, 11, 12, 15, 18 |
-| `serpentine` | two offset walls with gaps at opposite ends — an S-shaped route through two chokepoints | 7 |
-| `atoll` | a diamond with its middle punched out; the far side is reached by committing to one arm of the ring | 8 |
-| `cross` | arms a third of the board wide, so the four lobes meet only at a central hub | 9, 17 |
-| `hourglass` | two bulbs joined by a neck a couple of tiles wide that everything has to pass through | 10 |
-| `frame` | hollow centre — you play around a ring | 13 |
-| `pillars` | a lattice of 2×2 obstacles that every route has to weave through | 14 |
-| `teeth` | a comb of dead-end fingers along the bottom edge, each entered and finished deliberately | 16 |
+| `full` | plain rectangle | Classic 1–18 |
+| `serpentine` | two offset walls with gaps at opposite ends — an S-shaped route through two chokepoints | Shapes 1, 9, 17 |
+| `atoll` | a diamond with its middle punched out; the far side is reached by committing to one arm of the ring | Shapes 6, 14, 22 |
+| `cross` | arms a third of the board wide, so the four lobes meet only at a central hub | Shapes 2, 10, 18 |
+| `hourglass` | two bulbs joined by a neck a couple of tiles wide that everything has to pass through | Shapes 7, 15, 23 |
+| `frame` | hollow centre — you play around a ring | Shapes 3, 11, 19 |
+| `pillars` | a lattice of 2×2 obstacles that every route has to weave through | Shapes 4, 12, 20 |
+| `teeth` | a comb of dead-end fingers along the bottom edge, each entered and finished deliberately | Shapes 5, 13, 21 |
 | `rooms` | four rooms split by one-tile walls, joined by two-wide doorways in a U; the bottom two never touch | Shapes 8, 16, 24 |
 
 **Layout** — how the hues are distributed, each with 25–35% noise so no board is

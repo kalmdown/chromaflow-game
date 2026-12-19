@@ -126,6 +126,8 @@ function ShapeThumb({ level }: { level: LevelDefinition }) {
       if (cell !== '.') cells.push([x, y])
     }),
   )
+  // A full rectangle has no outline worth showing.
+  if (cells.length === level.width * level.height) return null
   return (
     <svg
       className="level-card__shape"

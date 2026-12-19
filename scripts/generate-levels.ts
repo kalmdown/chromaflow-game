@@ -112,22 +112,23 @@ export const SPECS: LevelSpec[] = [
     tip: 'Count the target tiles before you commit. One of them has to survive to the final move.',
   },
 
-  // 7-10 - tighter budgets, shaped boards.
+  // 7-10 - tighter budgets, a sixth colour. Classic boards stay full squares;
+  // the shaped boards live in the Shapes track.
   {
-    name: 'Narrow Channel', theme: 'canyon', width: 9, height: 9, colors: SIX, target: 5,
-    layout: 'blobs', shape: 'serpentine', seed: 7013, slack: 3, moves: [9, 16],
+    name: 'Riptide', theme: 'canyon', width: 9, height: 9, colors: SIX, target: 5,
+    layout: 'blobs', shape: 'full', seed: 7013, slack: 3, moves: [9, 16],
   },
   {
-    name: 'Atoll', theme: 'atoll', width: 11, height: 11, colors: SIX, target: 2,
-    layout: 'rings', shape: 'atoll', seed: 8117, slack: 3, moves: [8, 15],
+    name: 'Deep Water', theme: 'atoll', width: 10, height: 10, colors: SIX, target: 2,
+    layout: 'rings', shape: 'full', seed: 8117, slack: 3, moves: [8, 15],
   },
   {
-    name: 'Crossflow', theme: 'canyon', width: 10, height: 10, colors: SIX, target: 0,
-    layout: 'quadrants', shape: 'cross', seed: 9227, slack: 3, moves: [9, 17],
+    name: 'Crosscurrent', theme: 'canyon', width: 10, height: 10, colors: SIX, target: 0,
+    layout: 'quadrants', shape: 'full', seed: 9227, slack: 3, moves: [9, 17],
   },
   {
-    name: 'Hourglass', theme: 'dunes', width: 11, height: 11, colors: SIX, target: 3,
-    layout: 'gradient', shape: 'hourglass', seed: 10333, slack: 3, moves: [9, 16],
+    name: 'Dune Sea', theme: 'dunes', width: 10, height: 10, colors: SIX, target: 3,
+    layout: 'gradient', shape: 'full', seed: 10333, slack: 3, moves: [9, 16],
   },
 
   // 11-14 - keys and locks.
@@ -144,13 +145,13 @@ export const SPECS: LevelSpec[] = [
     rule: 'Each key opens only its own group. The number on the lock tells you which.',
   },
   {
-    name: 'Vault Ring', theme: 'forge', width: 10, height: 10, colors: SIX, target: 4,
-    layout: 'rings', shape: 'frame', seed: 13217, slack: 3, moves: [10, 18],
+    name: 'Vault', theme: 'forge', width: 10, height: 10, colors: SIX, target: 4,
+    layout: 'rings', shape: 'full', seed: 13217, slack: 3, moves: [10, 18],
     specials: { lockGroups: 2, lockClusterSize: 5 },
   },
   {
     name: 'Deadbolt', theme: 'forge', width: 10, height: 10, colors: SIX, target: 5,
-    layout: 'quadrants', shape: 'pillars', seed: 14251, slack: 3, moves: [10, 18],
+    layout: 'quadrants', shape: 'full', seed: 14251, slack: 3, moves: [10, 18],
     specials: { lockGroups: 2, lockClusterSize: 6 },
   },
 
@@ -163,12 +164,12 @@ export const SPECS: LevelSpec[] = [
   },
   {
     name: 'Interference', theme: 'signal', width: 10, height: 10, colors: SIX, target: 3,
-    layout: 'bands', shape: 'teeth', seed: 16333, slack: 3, moves: [10, 19],
+    layout: 'bands', shape: 'full', seed: 16333, slack: 3, moves: [10, 19],
     specials: { shuffles: 2 },
   },
   {
     name: 'Locked Static', theme: 'signal', width: 11, height: 11, colors: SIX, target: 1,
-    layout: 'patchwork', shape: 'cross', seed: 17389, slack: 3, moves: [11, 19],
+    layout: 'patchwork', shape: 'full', seed: 17389, slack: 3, moves: [11, 19],
     specials: { lockGroups: 1, lockClusterSize: 5, shuffles: 1 },
   },
   {

@@ -31,6 +31,16 @@ describe('level catalogue', () => {
     },
   )
 
+  it('keeps every Classic board a full square, never smaller than the one before', () => {
+    for (const level of LEVELS) {
+      expect(level.width).toBe(level.height)
+      expect(level.rows.join(' ')).not.toMatch(/(^|\s)\.(\s|$)/)
+    }
+    // Iron Gate (11) steps back to 9×9 to teach locks on a small board.
+    for (let id = 2; id <= 10; id++) expect(LEVELS[id - 1].width).toBeGreaterThanOrEqual(LEVELS[id - 2].width)
+    for (let id = 12; id <= 18; id++) expect(LEVELS[id - 1].width).toBeGreaterThanOrEqual(LEVELS[id - 2].width)
+  })
+
   it('introduces mechanics in the documented order', () => {
     const kinds = (id: number) => LEVELS[id - 1].rows.join(' ')
     // Keys and locks first appear at 11, shuffles at 15.
